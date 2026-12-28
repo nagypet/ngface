@@ -18,6 +18,24 @@ import {Ngface} from '../ngface-models';
 import TextPlacement = Ngface.TextPlacement;
 import Action = Ngface.Action;
 
+export interface TableColumnInput
+{
+  id: string;
+  text: string;
+  size?: Ngface.Column.Size;
+  /** Breaks the long texts into more lines instead of widening the column */
+  wrap?: boolean;
+}
+
+/** The plain texts of the cells by the id of the column. A missing text is displayed as an empty cell. */
+export type TableCellTexts = { [column: string]: string | null };
+
+export interface TableRowInput<T>
+{
+  id: T;
+  cells: TableCellTexts;
+}
+
 export class NgfaceWidgetFactory
 {
 
@@ -236,5 +254,69 @@ export class NgfaceWidgetFactory
       actions: params.actions,
       forceEnabled: params.forceEnabled,
     } as Ngface.Action;
+  }
+
+
+  /**
+   * Creates a read-only table from data already available on the client: without paging, sorting, filtering and selection.
+   */
+  public static createTable<T>(input: {
+    id: string;
+    columns: TableColumnInput[];
+    rows: TableRowInput<T>[];
+    total?: TableCellTexts;
+  }): Ngface.Table<T>
+  {
+    return {
+      id: input.id,
+      type: 'Table',
+      label: '',
+      hint: '',
+      enabled: true,
+      data: {type: 'Table.Data', paginator: null, sorter: null, filtererMap: {}},
+      columnGroups: {},
+      columns: Object.fromEntries(input.columns.map(column => [column.id, this.createColumn(column)])),
+      // The table displays the cells as HTML, but the total row as plain text
+      rows: input.rows.map(row => this.createRow(row.id, input.columns, row.cells, text => this.escapeHtml(text))),
+      totalRow: input.total ? this.createRow(null, input.columns, input.total, text => text) : null,
+      selectMode: 'NONE',
+      notification: null,
+      countSelectedRows: 0
+    } as Ngface.Table<T>;
+  }
+
+
+  private static createColumn(column: TableColumnInput): Ngface.Column
+  {
+    return {id: column.id, text: column.text, sortable: false, size: column.size ?? 'AUTO', textAlign: 'LEFT'};
+  }
+
+
+  private static createRow<T>(id: T, columns: TableColumnInput[], texts: TableCellTexts, encode: (text: string) => string): Ngface.Row<T>
+  {
+    return {
+      id,
+      cells: Object.fromEntries(columns.map(column => [column.id, {
+        type: 'TextCell',
+        value: encode(texts[column.id] ?? ''),
+        label: '',
+        style: column.wrap ? 'cell-wrap' : ''
+      }])),
+      additionalInfo: {},
+      selected: false,
+      disabled: false,
+      idType: ''
+    } as unknown as Ngface.Row<T>;
+  }
+
+
+  private static escapeHtml(text: string): string
+  {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }

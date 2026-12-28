@@ -261,6 +261,11 @@
     vertical-align: top;
   }
 
+  .cell-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .cellvalue-null {
     color: lightgray;
     font-style: italic;

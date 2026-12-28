@@ -29,10 +29,10 @@ import {
 } from '@angular/core';
 import {MatPaginator, MatPaginatorModule} from '@angular/material/paginator';
 import {MatSort, MatSortModule, SortDirection} from '@angular/material/sort';
-import {MatTable, MatTableModule} from '@angular/material/table';
+import {MatTableModule} from '@angular/material/table';
 import {DataTableDataSource} from './data-table-datasource';
 import {tap} from 'rxjs/operators';
-import {merge, Subscription} from 'rxjs';
+import {Subscription} from 'rxjs';
 import {MatCheckboxChange, MatCheckboxModule} from '@angular/material/checkbox';
 import {NumericFormatter} from '../../numeric-formatter';
 import {ValueSetSearchEvent} from './excel-filter/excel-filter.component';
@@ -133,9 +133,9 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   @Output()
   masterToggleEvent: EventEmitter<TableMasterToggleEvent> = new EventEmitter();
 
-  @ViewChild(MatPaginator) matPaginator!: MatPaginator;
+  /** Exists only if the table data has a paginator */
+  @ViewChild(MatPaginator) matPaginator?: MatPaginator;
   @ViewChild(MatSort) matSort!: MatSort;
-  @ViewChild(MatTable) matTable!: MatTable<any>;
   dataSource: DataTableDataSource = new DataTableDataSource();
 
   activeFilterer: { [index: string]: Ngface.Filterer } = {};
@@ -281,9 +281,7 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   ngAfterViewInit(): void
   {
-    this.matTable.dataSource = this.dataSource;
-
-    this.subscriptions.push(merge(this.matSort.sortChange, this.matPaginator.page)
+    this.subscriptions.push(this.matSort.sortChange
       .pipe(
         tap(() => this.reloadTable())
       )
@@ -296,19 +294,22 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   reloadTable(pageIndex?: number): void
   {
     const paramsChangeEvent: TableViewParamsChangeEvent = {
-      paginator: {
+      paginator: this.matPaginator ? {
         pageIndex: this.matPaginator.pageIndex,
         pageSize: this.matPaginator.pageSize,
         length: this.matPaginator.length,
         pageSizeOptions: this.matPaginator.pageSizeOptions
-      },
+      } : null,
       sorter: {column: this.matSort.active, direction: this.mapDirection(this.matSort.direction)},
       filtererMap: this.activeFilterer
     };
     this.tableViewParamsChangeEvent.emit(paramsChangeEvent);
 
     const reloadEvent: TableReloadEvent = {
-      page: {index: pageIndex ?? this.matPaginator.pageIndex, size: this.matPaginator.pageSize},
+      page: {
+        index: pageIndex ?? this.matPaginator?.pageIndex ?? 0,
+        size: this.matPaginator?.pageSize ?? this.dataSource.getRows().length
+      },
       sort: {column: this.matSort.active, direction: this.mapDirection(this.matSort.direction)},
       filters: this.convertActiveFilterersToFilterList()
     };

@@ -22,7 +22,7 @@
   visibility="always" is a workaround for this issue.
   -->
   <ng-scrollbar visibility="always" class="ngface-data-table-scrollable-area" track="all">
-    <table mat-table matSort>
+    <table mat-table matSort [dataSource]="dataSource">
 
       @for (column of displayedColumns; track column) {
         <ng-container [matColumnDef]="column">
@@ -230,6 +230,7 @@
                      [pageSizeOptions]="getPaginator().pageSizeOptions"
                      [showFirstLastButtons]="true"
                      [hidePageSize]="hidePageSize()"
+                     (page)="reloadTable()"
       >
       </mat-paginator>
     }
