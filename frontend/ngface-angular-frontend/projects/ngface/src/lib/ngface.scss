@@ -262,6 +262,8 @@
   }
 
   .cell-wrap {
+    // The text may be broken anywhere, so without it long texts in the other columns would shrink the column to a single character
+    min-width: 200px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
