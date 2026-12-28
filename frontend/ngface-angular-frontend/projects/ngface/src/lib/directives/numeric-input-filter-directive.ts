@@ -31,25 +31,29 @@ export class NumericInputFilterDirective
   {
     const e = <KeyboardEvent> event;
 
-    if (['Backspace', 'Tab', 'Enter', 'Delete', 'Escape', '.', ',', '-'].indexOf(e.key) !== -1 ||
-      // Allow: Ctrl+A
-      (e.key === 'a' && e.ctrlKey === true) ||
-      // Allow: Ctrl+C
-      (e.key === 'c' && e.ctrlKey === true) ||
-      // Allow: Ctrl+X
-      (e.key === 'x' && e.ctrlKey === true) ||
-      // Allow: Ctrl+V
-      (e.key === 'v' && e.ctrlKey === true) ||
-      // Allow: home, end, left, right
-      (e.keyCode >= 35 && e.keyCode <= 39))
-    {
-      // let it happen, don't do anything
-      return;
-    }
-    // Ensure that it is a number and stop the keypress
-    if (e.shiftKey || e.key < '0' || e.key > '9')
+    if (!this.isShortcut(e) && !this.isControlKey(e) && !this.isNumericCharacter(e))
     {
       e.preventDefault();
     }
+  }
+
+
+  /** E.g. Ctrl+C or Cmd+C. On Windows AltGr is reported as Ctrl+Alt, but that types a character. */
+  private isShortcut(e: KeyboardEvent): boolean
+  {
+    return (e.ctrlKey || e.metaKey) && !e.altKey;
+  }
+
+
+  /** The keys not typing a character have a name, e.g. Tab, ArrowLeft or F5. A dead key types an accent. */
+  private isControlKey(e: KeyboardEvent): boolean
+  {
+    return e.key.length > 1 && e.key !== 'Dead';
+  }
+
+
+  private isNumericCharacter(e: KeyboardEvent): boolean
+  {
+    return /^[0-9.,-]$/.test(e.key);
   }
 }

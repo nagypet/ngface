@@ -176,6 +176,7 @@ export class NgfaceWidgetFactory
     const defaults = {
       id: '',
       label: 'undefined label',
+      options: {},
       validators: []
     };
 

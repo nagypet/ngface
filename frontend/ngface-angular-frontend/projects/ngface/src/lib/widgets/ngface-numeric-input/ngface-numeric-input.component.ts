@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Inject, LOCALE_ID, Output} from '@angular/core';
+import {Component, EventEmitter, Inject, Input, LOCALE_ID, Output} from '@angular/core';
 import {Ngface} from '../../ngface-models';
 import {InputBaseComponent} from '../input-base.component';
 import {ReactiveFormsModule} from '@angular/forms';
@@ -36,6 +36,10 @@ export interface NumericValueChangeEvent
 })
 export class NgfaceNumericInputComponent extends InputBaseComponent
 {
+  /** If true, the entered number is rounded to the precision of the widget, so that the submitted value is the displayed one */
+  @Input()
+  roundToPrecision = false;
+
   @Output()
   onValueChange: EventEmitter<NumericValueChangeEvent> = new EventEmitter();
 

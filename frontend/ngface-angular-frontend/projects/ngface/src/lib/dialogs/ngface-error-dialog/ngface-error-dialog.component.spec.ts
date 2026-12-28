@@ -14,26 +14,38 @@
  * limitations under the License.
  */
 
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {HttpErrorResponse} from '@angular/common/http';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
+import {BehaviorSubject, EMPTY} from 'rxjs';
+import {NgfaceErrorDialogComponent} from './ngface-error-dialog.component';
 
-import { NgfaceErrorDialogComponent } from './ngface-error-dialog.component';
-
-describe('NgfaceErrorDialogComponent', () => {
-  let component: NgfaceErrorDialogComponent;
+describe('NgfaceErrorDialogComponent', () =>
+{
   let fixture: ComponentFixture<NgfaceErrorDialogComponent>;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-    imports: [NgfaceErrorDialogComponent]
-})
-    .compileComponents();
-
+  beforeEach(() =>
+  {
+    const error = new HttpErrorResponse({status: 500, error: {timestamp: '2026-03-05T15:04:05', exception: {message: 'Message'}}});
+    TestBed.configureTestingModule({
+      providers: [
+        {provide: MAT_DIALOG_DATA, useValue: new BehaviorSubject(error)},
+        {provide: MatDialogRef, useValue: {keydownEvents: () => EMPTY, backdropClick: () => EMPTY, close: () => undefined}}
+      ]
+    });
     fixture = TestBed.createComponent(NgfaceErrorDialogComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+
+  it('should create', () =>
+  {
+    expect(fixture.componentInstance).toBeTruthy();
+  });
+
+
+  it('should display the time of the error in 24-hour format', () =>
+  {
+    expect(fixture.componentInstance.getErrorDetails()).toContain('2026-03-05 15:04:05');
   });
 });

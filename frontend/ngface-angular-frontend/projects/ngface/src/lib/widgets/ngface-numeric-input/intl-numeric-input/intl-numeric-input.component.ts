@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, inject, Inject, Injector, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
 import {
   ControlValueAccessor,
   FormControl,
   FormGroupDirective,
   FormsModule,
   NG_VALUE_ACCESSOR,
+  NgControl,
   NgForm,
   ReactiveFormsModule
 } from '@angular/forms';
@@ -34,7 +35,7 @@ import {ResponsiveClassDirective} from '../../../directives/responsive-class-dir
 import {DateRangeValueChangeEvent} from '../../ngface-date-range-input/ngface-date-range-input.component';
 import {debounceTime, Subject} from 'rxjs';
 
-/** Error when invalid control is dirty, touched, or submitted. */
+/** Error when invalid control is dirty, touched, or submitted. The control is the one bound to the component, not the inner ngModel. */
 export class MyErrorStateMatcher implements ErrorStateMatcher
 {
   private component: IntlNumericInputComponent;
@@ -46,7 +47,7 @@ export class MyErrorStateMatcher implements ErrorStateMatcher
 
   isErrorState(control: FormControl | null, form: FormGroupDirective | NgForm | null): boolean
   {
-    return this.component.validationErrors !== null;
+    return this.component.validationErrors !== null && (this.component.isTouchedOrDirty() || !!form?.submitted);
   }
 }
 
@@ -127,16 +128,26 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
   @Input()
   validationErrors: string | null = null;
 
+  /** If true, the value is rounded to the displayed precision when the user enters a number */
+  @Input()
+  roundToPrecision = false;
+
   @Output()
   onValueChange: EventEmitter<number> = new EventEmitter();
 
   valueText = '';
   value?: number;
 
+  private injector = inject(Injector);
+  private ngControl: NgControl | null = null;
+
   private valueChangeSubject: Subject<number | undefined> = new Subject<number | undefined>();
 
   ngOnInit(): void
   {
+    // Cannot be injected in the constructor, because the control itself depends on this value accessor
+    this.ngControl = this.injector.get(NgControl, null, {self: true, optional: true});
+
     // A Subject-et debounceTime-mal figyeljük
     this.valueChangeSubject.pipe(
       debounceTime(1000)
@@ -190,8 +201,8 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
   writeValue(value?: number): void
   {
     //console.log('writeValue: ' + value);
-    this.rewriteValue(value);
     this.value = value;
+    this.rewriteValue(value);
   }
 
 
@@ -207,7 +218,7 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
       v = this.value;
     }
 
-    if (v && !isNaN(v))
+    if (this.isNumber(v))
     {
       this.valueText = NumericFormatter.getFormattedValueAsText(v, this.precision, this.digitGrouping, this.locale);
     }
@@ -218,14 +229,27 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
   }
 
 
+  /**
+   * The value of an empty form control may be null or an empty string as well
+   */
+  private isNumber(value: unknown): value is number
+  {
+    return value !== null && value !== undefined && value !== '' && !isNaN(Number(value));
+  }
+
+
   markAsTouched(): void
   {
-    if (!this.touched)
-    {
-      this.onTouchedFn();
-      this.touched = true;
-    }
+    this.onTouchedFn();
+    this.touched = true;
   }
+
+
+  isTouchedOrDirty(): boolean
+  {
+    return this.ngControl ? !!(this.ngControl.touched || this.ngControl.dirty) : this.touched;
+  }
+
 
   setDisabledState(disabled: boolean): void
   {
@@ -249,7 +273,8 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
       const digitGroupingSymbol = getLocaleNumberSymbol(this.locale, NumberSymbol.Group);
       const decimalSymbol = getLocaleNumberSymbol(this.locale, NumberSymbol.Decimal);
       //console.log(`digitGroupingSymbol: ${digitGroupingSymbol}, decimalSymbol: ${decimalSymbol}`);
-      const valueString = this.replaceAll(localeSpecificValue, digitGroupingSymbol, '').replace(decimalSymbol, '.');
+      // A pasted number may be grouped by any kind of space, not only by the one used in the locale
+      const valueString = this.replaceAll(localeSpecificValue, digitGroupingSymbol, '').replace(/\s/g, '').replace(decimalSymbol, '.');
       //console.log('valueString: ' + valueString);
 
       const parsedValue = parseFloat(valueString);
@@ -257,8 +282,8 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
 
       if (!isNaN(parsedValue))
       {
-        this.value = parsedValue;
-        this.onChangeFn(parsedValue);
+        this.value = this.roundToPrecision ? this.round(parsedValue) : parsedValue;
+        this.onChangeFn(this.value);
       }
       else
       {
@@ -268,6 +293,19 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
       this.valueChangeSubject.next(this.value);
     }
   }
+
+  /**
+   * Rounds with the formatter, so that the result is always the same as the displayed number
+   */
+  private round(value: number): number
+  {
+    if (this.precision === null || this.precision === undefined)
+    {
+      return value;
+    }
+    return Number(NumericFormatter.getFormattedValueAsText(value, this.precision, false, 'en-US'));
+  }
+
 
   escapeRegExp(str: string): string
   {
@@ -285,6 +323,7 @@ export class IntlNumericInputComponent implements ControlValueAccessor, OnInit, 
    */
   onBlur(): void
   {
+    this.markAsTouched();
     if (!this.valueText)
     {
       return;

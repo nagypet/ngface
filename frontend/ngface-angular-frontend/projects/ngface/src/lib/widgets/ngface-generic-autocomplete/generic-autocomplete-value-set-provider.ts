@@ -16,9 +16,10 @@
 
 import {BehaviorSubject, Observable, Subscription} from 'rxjs';
 import {Ngface} from '../../ngface-models';
-import {GenericValueSetItem, ValueSetItem} from '../types';
+import {GenericValueSetItem} from '../types';
 import {map} from 'rxjs/operators';
 import {DistinctBehaviorSubject} from '../../utils/distinct-behavior-subject';
+import {DEFAULT_NGFACE_TEXTS, NgfaceTexts} from '../../ngface-texts';
 
 
 export class GenericAutocompleteValueSetProvider
@@ -27,6 +28,11 @@ export class GenericAutocompleteValueSetProvider
   private _searchText: BehaviorSubject<string> = new BehaviorSubject<string>('');
   private _multiselect: boolean = false;
   private _searchTextSubscription?: Subscription;
+
+
+  constructor(private texts: Readonly<NgfaceTexts> = DEFAULT_NGFACE_TEXTS)
+  {
+  }
 
 
   set setMultiselect(value: boolean)
@@ -74,7 +80,8 @@ export class GenericAutocompleteValueSetProvider
 
   set valueSet(valueSet: Ngface.GenericValueSet<Ngface.AbstractOption>)
   {
-    this._valueSetItems = valueSet.values ?? [];
+    // The backend sends an item without value if there are no options
+    this._valueSetItems = (valueSet.values ?? []).filter(item => item.value);
     this._truncated = valueSet?.truncated ?? false;
     this._remote = valueSet?.remote ?? false;
 
@@ -94,63 +101,49 @@ export class GenericAutocompleteValueSetProvider
     }
     else
     {
-      this.valueSetNext(valueSet.values ?? []);
+      this.valueSetNext(this._valueSetItems);
     }
   }
 
 
   private addMasterSelect(items: Ngface.GenericValueSet.Item<Ngface.AbstractOption>[], truncated: boolean): GenericValueSetItem[]
   {
-    const valueSetItems: GenericValueSetItem[] = [];
+    const valueSetItems: GenericValueSetItem[] = items.map(item => ({
+      masterSelect: false,
+      id: item.value.id,
+      value: item.value,
+      selected: item.selected,
+      selectable: true
+    }));
 
-    const withTexts = (value: Ngface.AbstractOption, text: string): Ngface.AbstractOption =>
-    {
-      // Megjegyzés: ha az AbstractOption immutábilisnak van szánva, akkor is biztonságosabb
-      // egy új objektumot visszaadni, mint módosítani az eredetit.
-      return { ...(value as any), texts: [text] } as Ngface.AbstractOption;
-    };
-
-    // Master select
     if (this._multiselect)
     {
-      valueSetItems.push({
-        masterSelect: true,
-        id: '__master__',
-        value: null as unknown as Ngface.AbstractOption,
-        selected: true,
-        selectable: true
-      });
+      valueSetItems.unshift(this.createInfoItem('__master__', this.texts.selectAll, {masterSelect: true, selected: true, selectable: true}));
     }
 
-    // Items
-    // Ngface.GenericValueSet.Item<Ngface.AbstractOption>[]
-    items.forEach(item =>
+    if (truncated)
     {
-      const value = item.value;
-
-      valueSetItems.push({
-        masterSelect: false,
-        id: item.value.id,
-        value: value.texts == null ? withTexts(value, '(Blanks)') : value,
-        selected: item.selected,
-        selectable: true
-      });
-    });
-
-    // Truncated indicator
-    if (truncated && this._multiselect)
-    {
-      valueSetItems.push({
-        masterSelect: false,
-        id: '__truncated__',
-        value: withTexts({} as Ngface.AbstractOption, 'The list is truncated'),
-        selected: false,
-        selectable: false
-      });
+      valueSetItems.push(this.createInfoItem('__truncated__', this.texts.listTruncated, {masterSelect: false, selected: false, selectable: false}));
     }
 
     return valueSetItems;
   }
+
+
+  /** An item of the list which is not an option sent by the backend */
+  private createInfoItem(id: string, text: string,
+                         flags: Pick<GenericValueSetItem, 'masterSelect' | 'selected' | 'selectable'>): GenericValueSetItem
+  {
+    return {id, value: {id, texts: [text]} as Ngface.AbstractOption, ...flags};
+  }
+
+
+  /** The lines to be displayed for an option */
+  getTexts(option: Ngface.AbstractOption): string[]
+  {
+    return option.texts ?? [this.texts.blanks];
+  }
+
 
   get valueSet(): Ngface.GenericValueSet<Ngface.AbstractOption> | undefined
   {
@@ -172,7 +165,7 @@ export class GenericAutocompleteValueSetProvider
       return [];
     }
     return this._valueSetItems.filter(item =>
-      item.value.texts.some(text => text.toLowerCase().includes(filterValue))
+      this.getTexts(item.value).some(text => text.toLowerCase().includes(filterValue))
     );
   }
 
@@ -200,6 +193,12 @@ export class GenericAutocompleteValueSetProvider
       // the intended behavior.
       this.valueSetNext(items);
     }
+  }
+
+
+  hasSelectableOption(): boolean
+  {
+    return this._filteredOptions$.value.some(option => !option.masterSelect && option.selectable);
   }
 
 

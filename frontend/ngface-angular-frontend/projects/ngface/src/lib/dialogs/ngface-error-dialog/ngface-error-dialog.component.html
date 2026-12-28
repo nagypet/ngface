@@ -27,9 +27,9 @@
     <!--  <p class="error-title">There is a problem!</p>-->
     <p class="error-text">{{getErrorText()}}</p>
     @if (showDetails) {
-      <ng-scrollbar responsiveClass="error-dialog-details-scrollbar" track="all">
+      <div responsiveClass="error-dialog-details-scrollbar">
         <p class="error-details" [innerHTML]="getErrorDetails()"></p>
-      </ng-scrollbar>
+      </div>
     }
   </div>
 

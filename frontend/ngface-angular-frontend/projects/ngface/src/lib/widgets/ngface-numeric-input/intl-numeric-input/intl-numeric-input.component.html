@@ -19,6 +19,7 @@
   <input matInput numericInputFilter type="text" autocomplete="off"
          [placeholder]="placeholder"
          [required]="required"
+         [disabled]="disabled"
          [(ngModel)]="valueText"
          (ngModelChange)="onChange()"
          (blur)="onBlur()"

@@ -19,6 +19,7 @@ import {Ngface} from '../../ngface-models';
 import {ValueSetItem} from '../types';
 import {map} from 'rxjs/operators';
 import {DistinctBehaviorSubject} from '../../utils/distinct-behavior-subject';
+import {DEFAULT_NGFACE_TEXTS, NgfaceTexts} from '../../ngface-texts';
 
 
 export class AutocompleteValueSetProvider
@@ -27,6 +28,11 @@ export class AutocompleteValueSetProvider
   private _searchText: BehaviorSubject<string> = new BehaviorSubject<string>('');
   private _multiselect: boolean = false;
   private _searchTextSubscription?: Subscription;
+
+
+  constructor(private texts: Readonly<NgfaceTexts> = DEFAULT_NGFACE_TEXTS)
+  {
+  }
 
 
   set setMultiselect(value: boolean)
@@ -105,13 +111,13 @@ export class AutocompleteValueSetProvider
     // Master select
     if (this._multiselect)
     {
-      valueSetItems.push({masterSelect: true, text: '(Select All)', selected: true, selectable: true});
+      valueSetItems.push({masterSelect: true, text: this.texts.selectAll, selected: true, selectable: true});
     }
 
     // Items
     items.forEach(item => valueSetItems.push(({
       masterSelect: false,
-      text: item.text ?? '(Blanks)',
+      text: this.getText(item),
       selected: item.selected,
       selectable: true
     })));
@@ -121,7 +127,7 @@ export class AutocompleteValueSetProvider
     {
       valueSetItems.push({
         masterSelect: false,
-        text: 'The list is truncated...',
+        text: this.texts.listTruncated,
         selected: false,
         selectable: false
       });
@@ -150,7 +156,13 @@ export class AutocompleteValueSetProvider
       return [];
     }
     return this._valueSetItems
-      .filter(item => item.text.toLowerCase().includes(filterValue));
+      .filter(item => this.getText(item).toLowerCase().includes(filterValue));
+  }
+
+
+  private getText(item: Ngface.ValueSet.Item): string
+  {
+    return item.text ?? this.texts.blanks;
   }
 
 
@@ -172,11 +184,17 @@ export class AutocompleteValueSetProvider
     var items = this._valueSet$.value?.values;
     if (items)
     {
-      items.filter(c => c.text === text).forEach(c => c.selected = value);
+      items.filter(c => this.getText(c) === text).forEach(c => c.selected = value);
       // since we are changing the values of the BehaviorSubject, the valueSetNext will not emit any change on the _valueSet$, which is
       // the intended behavior.
       this.valueSetNext(items);
     }
+  }
+
+
+  hasSelectableOption(): boolean
+  {
+    return this._filteredOptions$.value.some(option => !option.masterSelect && option.selectable);
   }
 
 

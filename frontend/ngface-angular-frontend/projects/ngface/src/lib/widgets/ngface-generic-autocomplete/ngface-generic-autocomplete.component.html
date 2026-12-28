@@ -17,7 +17,7 @@
 <mat-form-field responsiveClass="ngface-input-field ngface-autocomplete" [floatLabel]="floatLabelControl.value"
                 [subscriptSizing]="'dynamic'">
   <mat-label>{{ getData().label }}</mat-label>
-  <input type="text" matInput
+  <input type="text" matInput #input
          [formControl]="formControl"
          [placeholder]="getData().placeholder !== null ? getData().placeholder : ''"
          [required]="isRequired()"
@@ -25,31 +25,40 @@
          [errorStateMatcher]="errorStateMatcher"
          (debounceInput)="onSearchTextChange($event)"
          [debounceTime]="500"
-         (click)="onClick($event)"
+         (click)="onClick()"
+         (blur)="onBlur()"
+         [title]="getTooltip()"
   >
+  @if (clearable && formControl.value && formControl.enabled) {
+    <button mat-icon-button matSuffix type="button" (click)="onClearClicked($event)" tabindex="-1">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+
   <mat-autocomplete
     #auto="matAutocomplete"
-    (optionSelected)="onOptionSelected($event)"
-    [displayWith]="displayValueSetItem"
+    (optionSelected)="onOptionSelected()"
+    (closed)="onListClosed()"
+    [displayWith]="displayValue"
   >
     @if (!multiselect) {
       @for (valueSetItem of valueSetProvider.filteredOptions$ | async; track valueSetItem.id) {
-        <mat-option [value]="valueSetItem">
-          @for (text of valueSetItem.value.texts; track text) {
+        <mat-option [value]="valueSetItem.value" [disabled]="!valueSetItem.selectable">
+          @for (text of valueSetProvider.getTexts(valueSetItem.value); track $index) {
             <div class="autocomplete-item-container">{{text}}</div>
           }
         </mat-option>
       }
     } @else {
       @for (valueSetItem of valueSetProvider.filteredOptions$ | async; track valueSetItem.id) {
-        <mat-option [value]="valueSetItem">
+        <mat-option [value]="displayValue(valueSetItem.value)">
           <mat-checkbox
             [checked]="valueSetItem.masterSelect ? isAllSelected(valueSetItem): valueSetItem.selected"
             [disabled]="!isCheckBoxEnabled(valueSetItem)"
             [indeterminate]="isAnySelected(valueSetItem) && !isAllSelected(valueSetItem)"
             (change)="onCheckBoxClicked(valueSetItem, $event.checked)"
             (click)="$event.stopPropagation()">
-            @for (text of valueSetItem.value.texts; track text) {
+            @for (text of valueSetProvider.getTexts(valueSetItem.value); track $index) {
               <div class="autocomplete-item-container">{{text}}</div>
             }
           </mat-checkbox>

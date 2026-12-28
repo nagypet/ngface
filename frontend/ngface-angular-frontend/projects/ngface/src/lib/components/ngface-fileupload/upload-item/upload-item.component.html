@@ -17,7 +17,7 @@
 @if (uploadProgress$ | async; as uploadProgress) {
   <div class="upload-queue">
     <mat-card appearance="outlined" class="upload-item-card">
-      <span class="file-summary">{{ file.name }}({{ file.size | bytes }})</span>
+      <span class="file-summary">{{ file.name }}({{ file.size | bytes: texts.bytes }})</span>
       @if (!completed) {
         <div class="upload-progress">
           <mat-progress-bar
@@ -37,8 +37,8 @@
             <mat-icon>cancel</mat-icon>
           </button>
         </div>
-        <span class="file-summary">{{ uploadProgress.progressPercentage }}% [{{ uploadProgress.loaded | bytes }}
-        of {{ uploadProgress.total | bytes }}]</span>
+        <span class="file-summary">{{ uploadProgress.progressPercentage }}% [{{ uploadProgress.loaded | bytes: texts.bytes }}
+        {{ texts.uploadedOf }} {{ uploadProgress.total | bytes: texts.bytes }}]</span>
       }
     </mat-card>
   </div>

@@ -124,7 +124,7 @@ export class NgfaceDateRangeInputComponent extends InputBaseComponent implements
 
     // Validators for endDate
     const endDateValidators = new Array<ValidatorFn>();
-    this.getData()?.validators?.forEach(v =>
+    this.getEndDateValidators().forEach(v =>
     {
       this.createNgValidators(v).forEach(ngValidator => endDateValidators.push(ngValidator));
     });
@@ -156,12 +156,27 @@ export class NgfaceDateRangeInputComponent extends InputBaseComponent implements
   }
 
 
+  /**
+   * The validators of the start date are applied to the end date as well. The own ones come first, because their messages take precedence.
+   */
+  private getEndDateValidators(): Ngface.Validator[]
+  {
+    return [...(this.getData()?.validators2 ?? []), ...(this.getData()?.validators ?? [])];
+  }
+
+
+  isEndDateRequired(): boolean
+  {
+    return !!this.getValidatorFrom(this.getEndDateValidators(), 'Required');
+  }
+
+
   override getValidationErrors(): string
   {
     const validationErrorsStart = this.getValidationErrorsFromFormControl(this.range.controls['start'], this.getData()?.validators);
-    const validationErrorsEnd = this.getValidationErrorsFromFormControl(this.range.controls['end'], this.getData()?.validators2);
+    const validationErrorsEnd = this.getValidationErrorsFromFormControl(this.range.controls['end'], this.getEndDateValidators());
 
-    const validationErrors = validationErrorsStart.concat(validationErrorsEnd);
-    return validationErrors?.join(' ');
+    // The same message should not be displayed twice
+    return [...new Set([...validationErrorsStart, ...validationErrorsEnd])].join(' ');
   }
 }

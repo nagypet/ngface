@@ -18,10 +18,7 @@
   @if (getData().label) {
     <label>{{ getData().label }}</label>
   }
-  <!-- ng-scrollbar causes the browser to crash whenever the size of the viewport changes and the scrollbar is about to appear.
-  visibility="always" is a workaround for this issue.
-  -->
-  <ng-scrollbar visibility="always" class="ngface-data-table-scrollable-area" track="all">
+  <div class="ngface-data-table-scrollable-area" [style.height.px]="heightpx">
     <table mat-table matSort [dataSource]="dataSource">
 
       @for (column of displayedColumns; track column) {
@@ -72,19 +69,19 @@
                       <!-- Action with submenu (one-level). Parent opens menu; submenu items show labels only. -------->
                       @if (action.style === 'ICON') {
                         <button mat-icon-button class="action-button"
-                                [disabled]="!(action.forceEnabled || (action.enabled && !row.disabled))"
-                                [matTooltip]="action.forceEnabled || (action.enabled && !row.disabled) ? action.label : ''"
+                                [disabled]="!isActionEnabled(row, action)"
+                                [matTooltip]="isActionEnabled(row, action) ? action.label : ''"
                                 matTooltipPosition="above"
                                 [matMenuTriggerFor]="menu"
                                 (click)="$event.stopPropagation()"
                         >
                           <mat-icon class="material-symbols-outlined"
-                                    [ngClass]="getActionClass(action)">{{ action.icon }}
+                                    [ngClass]="getActionClass(action, row)">{{ action.icon }}
                           </mat-icon>
                         </button>
                       } @else {
                         <button class="action-button-button ngface-button"
-                                [disabled]="!(action.forceEnabled || (action.enabled && !row.disabled))"
+                                [disabled]="!isActionEnabled(row, action)"
                                 [matMenuTriggerFor]="menu"
                                 (click)="$event.stopPropagation()"
                         >
@@ -94,7 +91,7 @@
                       <mat-menu #menu="matMenu">
                         @for (sub of action.actions; track sub) {
                           <button mat-menu-item
-                                  [disabled]="!(sub.forceEnabled || (sub.enabled && !row.disabled))"
+                                  [disabled]="!isActionEnabled(row, sub)"
                                   (click)="$event.stopPropagation(); actionClick(row, sub)">
                             {{ sub.text }}
                           </button>
@@ -108,14 +105,14 @@
                           <span [innerHTML]="action.text | safeHtml"></span>
                         }
                         <button mat-icon-button class="action-button"
-                                [disabled]="!(action.forceEnabled || (action.enabled && !row.disabled))"
-                                [matTooltip]="action.forceEnabled || (action.enabled && !row.disabled) ? action.label : ''"
+                                [disabled]="!isActionEnabled(row, action)"
+                                [matTooltip]="isActionEnabled(row, action) ? action.label : ''"
                                 matTooltipPosition="above"
                                 hideTooltipOnClick
                                 (click)="$event.stopPropagation(); actionClick(row, action)"
                         >
                           <mat-icon class="material-symbols-outlined"
-                                    [ngClass]="getActionClass(action)">{{ action.icon }}
+                                    [ngClass]="getActionClass(action, row)">{{ action.icon }}
                           </mat-icon>
                         </button>
                         @if (action.textPlacement === 'AFTER') {
@@ -128,22 +125,22 @@
                       <div class="icon-cell" [ngClass]="getCellStyle(row, column)">
                         @if (getIcon(row, column)?.placement === 'BEFORE') {
                           <mat-icon class="material-symbols-outlined"
-                                    [matTooltip]="action.forceEnabled || (action.enabled && !row.disabled) ? getIcon(row, column)?.label : ''"
+                                    [matTooltip]="isActionEnabled(row, action) ? getIcon(row, column)?.label : ''"
                                     [style.color]="getIcon(row, column)?.color">{{ getIcon(row, column)?.code }}
                           </mat-icon>
                         }
                         <a href
                            class="action-link"
-                           [attr.aria-disabled]="!(action.forceEnabled || (action.enabled && !row.disabled)) ? true : null"
-                           (click)="$event.stopPropagation(); $event.preventDefault(); (action.forceEnabled || (action.enabled && !row.disabled)) ? actionClick(row, action) : null;"
-                           [matTooltip]="action.forceEnabled || (action.enabled && !row.disabled) ? action.label : ''"
+                           [attr.aria-disabled]="!isActionEnabled(row, action) ? true : null"
+                           (click)="$event.stopPropagation(); $event.preventDefault(); isActionEnabled(row, action) ? actionClick(row, action) : null;"
+                           [matTooltip]="isActionEnabled(row, action) ? action.label : ''"
                            [innerHTML]="action.text | safeHtml"
                         >
                           {{ action.label }}
                         </a>
                         @if (getIcon(row, column)?.placement === 'AFTER') {
                           <mat-icon class="material-symbols-outlined"
-                                    [matTooltip]="action.forceEnabled || (action.enabled && !row.disabled) ? getIcon(row, column)?.label : ''"
+                                    [matTooltip]="isActionEnabled(row, action) ? getIcon(row, column)?.label : ''"
                                     [style.color]="getIcon(row, column)?.color">{{ getIcon(row, column)?.code }}
                           </mat-icon>
                         }
@@ -152,7 +149,7 @@
                     } @else  if (action.style === 'BUTTON') {
                       <!-- Button ------------------------------------------------------------------------------------->
                       <button class="action-button-button ngface-button"
-                              [disabled]="!(action.forceEnabled || (action.enabled && !row.disabled))"
+                              [disabled]="!isActionEnabled(row, action)"
                               (click)="$event.stopPropagation(); actionClick(row, action)"
                       >
                         {{ action.text }}
@@ -217,7 +214,7 @@
       ></tr>
       <tr mat-footer-row *matFooterRowDef="displayedColumns; sticky: true" [hidden]="!isTotalRow()"></tr>
     </table>
-  </ng-scrollbar>
+  </div>
 
   <!-- Paginator -->
   <div responsiveClass="ngface-paginator-container">

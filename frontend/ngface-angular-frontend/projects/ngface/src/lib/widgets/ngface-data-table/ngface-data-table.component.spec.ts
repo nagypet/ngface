@@ -67,6 +67,19 @@ describe('NgfaceDataTableComponent with a table created on the client', () =>
   });
 
 
+  it('should follow the changes of the height', () =>
+  {
+    const element = render(createTable('OK'));
+    const scrollableArea = element.querySelector<HTMLElement>('.ngface-data-table-scrollable-area')!;
+    expect(scrollableArea.style.height).toBe('300px');
+
+    fixture.componentRef.setInput('heightpx', 450);
+    fixture.detectChanges();
+
+    expect(scrollableArea.style.height).toBe('450px');
+  });
+
+
   it('should display HTML as plain text', () =>
   {
     const text = '<img src="x" onerror="alert(1)"> & \'<b>550</b>\'';
@@ -110,4 +123,94 @@ describe('NgfaceDataTableComponent with a table created on the client', () =>
 
     expect(viewParams?.paginator?.pageIndex).toBe(1);
   });
+
+
+  [
+    {prefix: null, suffix: null, expected: '12'},
+    {prefix: '', suffix: null, expected: '12'},
+    {prefix: '€', suffix: null, expected: '€12'},
+    {prefix: '€', suffix: 'net', expected: '€12 net'}
+  ].forEach(({prefix, suffix, expected}) =>
+    it(`should display a number with prefix '${prefix}' and suffix '${suffix}' as '${expected}'`, () =>
+    {
+      const table = createTable('OK');
+      table.rows[0].cells['text'] = {
+        type: 'NumericCell', value: 12, label: '', style: '', format: {prefix, suffix, precision: 0, digitGrouping: true}
+      } as unknown as Ngface.NumericCell;
+
+      expect(getTexts(render(table), 'tbody td')[1]).toBe(expected);
+    }));
+
+
+  it('should be rendered with an initial sorter', () =>
+  {
+    const table = createTable('OK');
+    table.columns['no'].sortable = true;
+    table.data.sorter = {column: 'no', direction: 'DESC'};
+
+    const element = render(table);
+
+    expect(fixture.componentInstance.matSort.active).toBe('no');
+    expect(fixture.componentInstance.matSort.direction).toBe('desc');
+    expect(getTexts(element, 'tbody td')).toEqual(['1', 'OK']);
+  });
+
+
+  it('should reload when a sort header is clicked', () =>
+  {
+    const table = createTable('OK');
+    table.columns['no'].sortable = true;
+    const element = render(table);
+    let viewParams: TableViewParamsChangeEvent | undefined;
+    fixture.componentInstance.tableViewParamsChangeEvent.subscribe(event => viewParams = event);
+
+    element.querySelector<HTMLElement>('.ngface-sort-header')!.click();
+
+    expect(viewParams?.sorter).toEqual({column: 'no', direction: 'ASC'});
+  });
+
+
+  it('should be rendered when a cell is missing', () =>
+  {
+    const table = createTable('OK');
+    delete table.rows[0].cells['text'];
+
+    expect(getTexts(render(table), 'tbody td')).toEqual(['1', 'NULL']);
+  });
+
+
+  it('should jump to the first page in both events when a filter is applied', async () =>
+  {
+    const table = createTable('OK');
+    table.data.paginator = {pageIndex: 3, pageSize: 5, length: 20, pageSizeOptions: [5]};
+    render(table);
+    let viewParams: TableViewParamsChangeEvent | undefined;
+    fixture.componentInstance.tableViewParamsChangeEvent.subscribe(event => viewParams = event);
+    const reloaded = new Promise<TableReloadEvent>(resolve => fixture.componentInstance.tableReloadEvent.subscribe(resolve));
+
+    fixture.componentInstance.onFiltererChange({column: 'no', operator: 'IN', valueSet: {values: []}} as unknown as Ngface.Filterer);
+
+    expect(viewParams?.paginator?.pageIndex).toBe(0);
+    expect((await reloaded).page.index).toBe(0);
+  });
+
+
+  [
+    {enabled: true, forceEnabled: false, disabledRow: false, expected: true},
+    {enabled: true, forceEnabled: false, disabledRow: true, expected: false},
+    {enabled: false, forceEnabled: false, disabledRow: false, expected: false},
+    {enabled: false, forceEnabled: true, disabledRow: true, expected: true}
+  ].forEach(({enabled, forceEnabled, disabledRow, expected}) =>
+    it(`should display the action as ${expected ? 'enabled' : 'disabled'} (enabled: ${enabled}, forced: ${forceEnabled}, disabled row: ${disabledRow})`, () =>
+    {
+      const table = createTable('OK');
+      const action = NgfaceWidgetFactory.createAction({id: 'action', label: 'Action', icon: 'edit', style: 'ICON', enabled, forceEnabled});
+      table.rows[0].disabled = disabledRow;
+      table.rows[0].cells['text'] = {type: 'ActionCell', value: [action], label: '', style: ''} as unknown as Ngface.ActionCell;
+
+      const button = render(table).querySelector<HTMLButtonElement>('.action-button')!;
+
+      expect(button.disabled).toBe(!expected);
+      expect(button.querySelector('mat-icon')!.classList.contains('ngface-mat-icon-enabled')).toBe(expected);
+    }));
 });

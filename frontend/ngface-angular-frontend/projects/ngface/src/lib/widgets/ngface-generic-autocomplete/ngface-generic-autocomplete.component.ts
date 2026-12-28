@@ -14,20 +14,22 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChange} from '@angular/core';
-import {InputBaseComponent} from '../input-base.component';
+import {Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChange, ViewChild} from '@angular/core';
+import {InputBaseComponent, MyErrorStateMatcher} from '../input-base.component';
 import {Ngface} from '../../ngface-models';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatOptionModule} from '@angular/material/core';
 import {MatSelectModule} from '@angular/material/select';
 import {AsyncPipe} from '@angular/common';
-import {ReactiveFormsModule} from '@angular/forms';
-import {MatAutocompleteModule, MatAutocompleteSelectedEvent} from '@angular/material/autocomplete';
+import {AbstractControl, FormControl, FormGroupDirective, NgForm, ReactiveFormsModule, ValidatorFn} from '@angular/forms';
+import {MatAutocomplete, MatAutocompleteModule} from '@angular/material/autocomplete';
 import {MatInputModule} from '@angular/material/input';
 import {DebounceInputDirective} from '../../directives/debounce-input-directive';
 import {A11yModule} from '@angular/cdk/a11y';
 import {ResponsiveClassDirective} from '../../directives/responsive-class-directive';
 import {MatCheckboxModule} from '@angular/material/checkbox';
+import {MatIconModule} from '@angular/material/icon';
+import {MatButtonModule} from '@angular/material/button';
 import {GenericValueSetItem} from '../types';
 import {Subscription} from 'rxjs';
 import {GenericAutocompleteValueSetProvider} from './generic-autocomplete-value-set-provider';
@@ -43,7 +45,8 @@ export interface GenericAutocompleteRequest
 export interface GenericAutocompleteValueChangeEvent
 {
   widgetId: string;
-  value: Ngface.AbstractOption;
+  /** null if the user has dropped the previous selection */
+  value: Ngface.AbstractOption | null;
 }
 
 
@@ -56,6 +59,21 @@ export interface GenericAutocompleteValueSetChangeEvent
 }
 
 
+/** While the user is typing, the option is not selected yet, but this is not an error to be displayed */
+class OptionErrorStateMatcher extends MyErrorStateMatcher
+{
+  override isErrorState(control: FormControl | null, form: FormGroupDirective | NgForm | null): boolean
+  {
+    return typeof control?.value !== 'string' && super.isErrorState(control, form);
+  }
+}
+
+
+/**
+ * An autocomplete for structured options. In single-select mode the value of the form control is the selected option itself, and not
+ * its text, because the text may be ambiguous. The control holds a text only while the user is typing: when leaving the field without
+ * selecting an option, the field will be cleared. In multi-select mode the control holds the search text.
+ */
 @Component({
     selector: 'ngface-generic-autocomplete',
     templateUrl: './ngface-generic-autocomplete.component.html',
@@ -71,12 +89,17 @@ export interface GenericAutocompleteValueSetChangeEvent
         A11yModule,
         ResponsiveClassDirective,
         MatCheckboxModule,
+        MatIconModule,
+        MatButtonModule,
     ]
 })
 export class NgfaceGenericAutocompleteComponent extends InputBaseComponent implements OnChanges, OnDestroy
 {
   @Input()
   multiselect = false;
+
+  @Input()
+  clearable = false;
 
   @Output()
   onAutocompleteRequest: EventEmitter<GenericAutocompleteRequest> = new EventEmitter();
@@ -90,52 +113,36 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
   onValueSetChange: EventEmitter<GenericAutocompleteValueSetChangeEvent> = new EventEmitter();
 
 
-  protected valueSetProvider = new GenericAutocompleteValueSetProvider();
+  protected valueSetProvider = new GenericAutocompleteValueSetProvider(this.ngfaceTexts);
 
-  private isValueSetEmpty = true;
+  @ViewChild('input') private input!: ElementRef<HTMLInputElement>;
+  @ViewChild(MatAutocomplete) private autocomplete!: MatAutocomplete;
+
+  /** The last value known by the listeners of onValueChange */
+  private reportedOption: Ngface.AbstractOption | null = null;
 
   private subscriptions = new Array<Subscription | undefined>();
 
 
-  /**
-   * Az input mezőben megjelenő szöveg az option kiválasztásakor.
-   * Itt nem az AbstractOption-t kapod meg, hanem azt, amit a mat-option [value]-jába tettél,
-   * jelenleg: valueSetItem.
-   */
-  displayValueSetItem = (valueSetItem: any): string => {
-    // Ha a user még gépel, akkor ez sima string is lehet (Material autocomplete tipikus viselkedés)
-    if (typeof valueSetItem === 'string') {
-      return valueSetItem;
+  /** The text displayed in the input field. The value is a string while the user is typing. */
+  displayValue = (value: Ngface.AbstractOption | string | null): string =>
+  {
+    if (!value || typeof value === 'string')
+    {
+      return value || '';
     }
-
-    const texts: unknown = valueSetItem?.value?.texts;
-
-    if (Array.isArray(texts) && typeof texts[0] === 'string') {
-      return texts[0] as string;
-    }
-
-    return '';
+    return this.valueSetProvider.getTexts(value)[0] ?? '';
   };
 
 
   constructor()
   {
     super();
+    this.errorStateMatcher = new OptionErrorStateMatcher();
 
     this.subscriptions.push(this.valueSetProvider.valueSet$.subscribe(valueSet =>
     {
-      //console.log(`Autocomplete filtered options for ${this.widgetid}: ${values.length}`);
-      this.isValueSetEmpty = valueSet?.values.length === 0;
-
-      if (this.multiselect && valueSet)
-      {
-        this.onValueSetChange.emit({
-          widgetId: this.widgetid,
-          searchText: this.formControl.value ?? '',
-          valueSet: valueSet,
-          selectionChanged: false
-        });
-      }
+      this.emitValueSetChange(valueSet, false);
     }));
   }
 
@@ -143,8 +150,19 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
   override ngOnChanges(changes: { [propName: string]: SimpleChange }): void
   {
     super.ngOnChanges(changes);
-    this.valueSetProvider.valueSet = this.getData().data.extendedReadOnlyData.valueSet;
-    this.valueSetProvider.setMultiselect = this.multiselect;
+
+    if (this.isWidgetChanged(changes))
+    {
+      this.reportedOption = this.getSelectedOption();
+    }
+
+    // The change of any other input must not overwrite the options loaded from the backend
+    if (this.isWidgetChanged(changes) || changes['multiselect'])
+    {
+      // Must be set first, because the list is built when setting the value set
+      this.valueSetProvider.setMultiselect = this.multiselect;
+      this.valueSetProvider.valueSet = this.getData().data.extendedReadOnlyData.valueSet;
+    }
   }
 
 
@@ -169,7 +187,6 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
         type: 'GenericAutocomplete',
         data: {
           type: 'GenericAutocomplete.Data',
-          //value: {id: '__id__', type: '', texts: ['alma']},
           value: null,
           extendedReadOnlyData: {valueSet: {remote: false, truncated: false, values: []}}
         },
@@ -185,46 +202,124 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
   }
 
 
+  /** Returns null while the user is typing and in multi-select mode */
+  getSelectedOption(): Ngface.AbstractOption | null
+  {
+    const value = this.formControl.value;
+    return value && typeof value === 'object' ? value : null;
+  }
+
+
+  /** The first line may be ambiguous, so all lines of the selected option are displayed in the tooltip */
+  getTooltip(): string
+  {
+    const option = this.getSelectedOption();
+    return option ? this.valueSetProvider.getTexts(option).join('\n') : '';
+  }
+
+
+  /** The constraints apply to the text of the selected option */
+  protected override createNgValidators(validator: Ngface.Validator): ValidatorFn[]
+  {
+    return super.createNgValidators(validator).map(ngValidator =>
+      (control: AbstractControl) => ngValidator(new FormControl(this.getTextToValidate(control.value))));
+  }
+
+
+  private getTextToValidate(value: Ngface.AbstractOption | string | null): string | null
+  {
+    const isTyping = !this.multiselect && typeof value === 'string';
+    return isTyping ? null : this.displayValue(value);
+  }
+
+
   onSearchTextChange($event: string): void
   {
-    // I do not remember why this block was here
-    // if (this.isValueSetEmpty && !this.multiselect)
-    // {
-    //   this.onValueChange.emit({widgetId: this.widgetid, value: $event});
-    // }
+    this.reportValueChange();
+    this.search($event);
+  }
 
+
+  private search(searchText: string): void
+  {
     if (this.valueSetProvider.isRemote())
     {
-      //console.log(`Autocomplete request for ${this.widgetid}: ${$event}`);
-      this.onAutocompleteRequest.emit({widgetId: this.widgetid, searchText: $event, valueSetProvider: this.valueSetProvider});
+      this.onAutocompleteRequest.emit({widgetId: this.widgetid, searchText, valueSetProvider: this.valueSetProvider});
     }
     else
     {
-      this.valueSetProvider.searchText = $event;
+      this.valueSetProvider.searchText = searchText;
     }
   }
 
 
-  onOptionSelected($event: MatAutocompleteSelectedEvent)
+  onOptionSelected(): void
   {
-    if (!this.multiselect)
+    this.reportValueChange();
+  }
+
+
+  private reportValueChange(): void
+  {
+    const option = this.getSelectedOption();
+    if (!this.multiselect && option?.id !== this.reportedOption?.id)
     {
-      this.onValueChange.emit({widgetId: this.widgetid, value: $event.option.value});
+      this.reportedOption = option;
+      this.onValueChange.emit({widgetId: this.widgetid, value: option});
     }
   }
 
 
-  onClick($event: MouseEvent)
+  onClick(): void
   {
     if (this.valueSetProvider.isRemote())
     {
-      //console.log(`Autocomplete request for ${this.widgetid}, search text: ${this.formControl.value}`);
-      this.onAutocompleteRequest.emit({
-        widgetId: this.widgetid,
-        searchText: this.formControl.value,
-        valueSetProvider: this.valueSetProvider
-      });
+      this.search(this.displayValue(this.formControl.value));
     }
+  }
+
+
+  onClearClicked($event: MouseEvent): void
+  {
+    $event.stopPropagation();
+    this.clear();
+  }
+
+
+  /** If the list is open, the user may be just clicking on an option */
+  onBlur(): void
+  {
+    if (!this.autocomplete.isOpen)
+    {
+      this.clearTypedText();
+    }
+  }
+
+
+  /** The list is also closed when there are no matching options, but the user is still typing then */
+  onListClosed(): void
+  {
+    if (!this.input.nativeElement.matches(':focus'))
+    {
+      this.clearTypedText();
+    }
+  }
+
+
+  private clearTypedText(): void
+  {
+    if (!this.multiselect && typeof this.formControl.value === 'string')
+    {
+      this.clear();
+    }
+  }
+
+
+  private clear(): void
+  {
+    this.formControl.setValue(null);
+    this.valueSetProvider.searchText = '';
+    this.reportValueChange();
   }
 
 
@@ -256,14 +351,7 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
 
   isCheckBoxEnabled(valueSetItem: GenericValueSetItem): boolean
   {
-    if (!valueSetItem.masterSelect)
-    {
-      return true;
-    }
-    else
-    {
-      return !!this.valueSetProvider.filteredOptions$.subscribe(options => options.find(c => !c.masterSelect));
-    }
+    return valueSetItem.masterSelect ? this.valueSetProvider.hasSelectableOption() : valueSetItem.selectable;
   }
 
 
@@ -285,14 +373,19 @@ export class NgfaceGenericAutocompleteComponent extends InputBaseComponent imple
       this.valueSetProvider.select(choice.id, newValue);
     }
 
-    var valueSet = this.valueSetProvider.valueSet;
+    this.emitValueSetChange(this.valueSetProvider.valueSet, true);
+  }
+
+
+  private emitValueSetChange(valueSet: Ngface.GenericValueSet<Ngface.AbstractOption> | undefined, selectionChanged: boolean): void
+  {
     if (this.multiselect && valueSet)
     {
       this.onValueSetChange.emit({
         widgetId: this.widgetid,
-        searchText: this.formControl.value ?? '',
-        valueSet: valueSet,
-        selectionChanged: true
+        searchText: this.displayValue(this.formControl.value),
+        valueSet,
+        selectionChanged
       });
     }
   }

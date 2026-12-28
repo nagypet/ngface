@@ -39,6 +39,12 @@ export interface IUploadProgress {
   total?: number;
 }
 
+/** The result of uploading all files */
+export interface IUploadResult {
+  uploaded: File[];
+  failed: File[];
+}
+
 export interface IUploadEvent {
   file: File;
   event: any;

@@ -43,7 +43,6 @@ import {MatSortModule} from '@angular/material/sort';
 import {MatButtonModule} from '@angular/material/button';
 import {NumericInputFilterDirective} from './directives/numeric-input-filter-directive';
 import {DebounceInputDirective} from './directives/debounce-input-directive';
-import {NgScrollbarModule} from 'ngx-scrollbar';
 import {MatBadgeModule} from '@angular/material/badge';
 import {SafeHtmlPipe} from './directives/safe-html.pipe';
 import {NgfaceFormComponent} from './form/ngface-form/ngface-form.component';
@@ -84,7 +83,6 @@ import {
     MatIconModule,
     MatPaginatorModule,
     MatSortModule,
-    NgScrollbarModule,
     OverlayModule,
     A11yModule,
     MatDialogModule,

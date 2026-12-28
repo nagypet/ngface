@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import {Directive, HostListener, Input, Output} from "@angular/core";
+import {Directive, ElementRef, HostListener, inject, Input, Output} from "@angular/core";
 import {Subject, timer} from "rxjs";
-import {debounce, distinctUntilChanged} from "rxjs/operators";
+import {debounce, filter} from "rxjs/operators";
 
 @Directive({
     selector: '[debounceInput]',
@@ -27,9 +27,27 @@ export class DebounceInputDirective
   @Input()
   debounceTime: number = 0;
 
+  private readonly input: HTMLInputElement = inject(ElementRef).nativeElement;
+
+  /** The text before the user started typing. The text may have been changed programmatically since the last emission. */
+  private originalText?: string;
+  private typing = false;
+
+
+  @HostListener('beforeinput')
+  onBeforeInput(): void
+  {
+    if (!this.typing)
+    {
+      this.originalText = this.input.value;
+    }
+  }
+
+
   @HostListener('input', ['$event'])
   onInput(event: Event): void
   {
+    this.typing = true;
     this.value$.next((event.target as HTMLInputElement).value);
   }
 
@@ -38,6 +56,15 @@ export class DebounceInputDirective
   @Output()
   readonly debounceInput = this.value$.pipe(
     debounce(() => timer(this.debounceTime || 0)),
-    distinctUntilChanged()
+    filter(text => this.isTextChanged(text))
   );
+
+
+  private isTextChanged(text: string): boolean
+  {
+    const isChanged = text !== this.originalText;
+    this.typing = false;
+    this.originalText = undefined;
+    return isChanged;
+  }
 }

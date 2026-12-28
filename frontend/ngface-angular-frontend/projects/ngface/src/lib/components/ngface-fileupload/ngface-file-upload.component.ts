@@ -19,8 +19,9 @@ import {MatIcon} from '@angular/material/icon';
 import {MatButton, MatFabButton} from '@angular/material/button';
 
 import {UploadItemComponent} from './upload-item/upload-item.component';
-import {IUploadEvent} from './ngface-file-upload.type';
+import {IUploadEvent, IUploadResult} from './ngface-file-upload.type';
 import {MatBadge} from '@angular/material/badge';
+import {HttpErrorResponse, HttpEventType} from '@angular/common/http';
 
 export interface FileStatus
 {
@@ -81,7 +82,14 @@ export class NgfaceFileUploadComponent implements OnChanges
 
   @Output() onQueued: EventEmitter<File | undefined> = new EventEmitter<File | undefined>();
 
+  /** Emitted when the upload of all files has been started, see onAllFinished */
   @Output() onAllUploaded: EventEmitter<void> = new EventEmitter<void>();
+
+  /** Emitted after uploadAll(), when there are no more running uploads */
+  @Output() onAllFinished: EventEmitter<IUploadResult> = new EventEmitter<IUploadResult>();
+
+  private runningFiles = new Set<File>();
+  private result: IUploadResult = {uploaded: [], failed: []};
 
 
   public files: Array<FileStatus> = [];
@@ -92,6 +100,7 @@ export class NgfaceFileUploadComponent implements OnChanges
     if (this.reset)
     {
       this.files = [];
+      this.runningFiles.clear();
     }
   }
 
@@ -114,10 +123,9 @@ export class NgfaceFileUploadComponent implements OnChanges
 
   uploadAll(): void
   {
-    console.log('uploadAll');
+    this.startWaitingForAll();
     this.fileUploads.forEach((fileUpload) =>
     {
-      console.log(fileUpload);
       fileUpload.upload();
     });
     this.onAllUploaded.emit();
@@ -134,6 +142,7 @@ export class NgfaceFileUploadComponent implements OnChanges
         this.files.splice(i, 1);
       }
     }
+    this.runningFiles.clear();
   }
 
 
@@ -147,6 +156,7 @@ export class NgfaceFileUploadComponent implements OnChanges
         this.files.splice(i, 1);
       }
     }
+    this.finishFile($event.file);
   }
 
 
@@ -170,6 +180,41 @@ export class NgfaceFileUploadComponent implements OnChanges
       }
     }
     this.onUpload.emit($event);
+
+    if ($event.event.type === HttpEventType.Response)
+    {
+      this.finishFile($event.file, this.result.uploaded);
+    }
+    else if ($event.event instanceof HttpErrorResponse)
+    {
+      this.finishFile($event.file, this.result.failed);
+    }
+  }
+
+
+  private startWaitingForAll(): void
+  {
+    if (this.runningFiles.size === 0)
+    {
+      this.result = {uploaded: [], failed: []};
+    }
+    this.files.filter(i => !i.uploaded).forEach(i => this.runningFiles.add(i.file));
+  }
+
+
+  /** A removed file belongs neither to the uploaded nor to the failed ones */
+  private finishFile(file: File, resultFiles?: File[]): void
+  {
+    if (!this.runningFiles.delete(file))
+    {
+      return;
+    }
+
+    resultFiles?.push(file);
+    if (this.runningFiles.size === 0)
+    {
+      this.onAllFinished.emit(this.result);
+    }
   }
 
 

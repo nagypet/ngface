@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Input, OnInit, Output, ViewChild} from '@angular/core';
 import {Ngface} from '../../ngface-models';
 import {MatBadgeModule} from '@angular/material/badge';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {NgClass} from '@angular/common';
 import {MatButtonModule} from '@angular/material/button';
-import {MatMenuModule} from '@angular/material/menu';
+import {MatMenuModule, MatMenuTrigger} from '@angular/material/menu';
 import {MatIconModule} from '@angular/material/icon';
 import {ResponsiveClassDirective} from '../../directives/responsive-class-directive';
 
@@ -53,6 +53,10 @@ export class NgfaceButtonComponent implements OnInit
 
   @Output()
   optionClick = new EventEmitter<OptionClickEvent>();
+
+  /** Exists only if the button has options */
+  @ViewChild(MatMenuTrigger)
+  private optionsTrigger?: MatMenuTrigger;
 
   constructor()
   {
@@ -121,6 +125,16 @@ export class NgfaceButtonComponent implements OnInit
       return [];
     }
     return Object.entries(options).map(([id, value]) => ({id, value}));
+  }
+
+  /** The arrow is not focusable, so this is the way to open the options with the keyboard */
+  openOptions($event: Event): void
+  {
+    if (this.optionsTrigger && this.isEnabled())
+    {
+      $event.preventDefault();
+      this.optionsTrigger.openMenu();
+    }
   }
 
   onOptionClick(option: { id: string; value: string }): void

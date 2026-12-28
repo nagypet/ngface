@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Component, ElementRef, EventEmitter, Input, Output, TemplateRef, ViewChild, ViewContainerRef} from '@angular/core';
+import {Component, ElementRef, EventEmitter, Input, OnDestroy, Output, TemplateRef, ViewChild, ViewContainerRef} from '@angular/core';
 import { FilterChangeEvent, ValueSetSearchEvent, ExcelFilterComponent } from '../excel-filter/excel-filter.component';
 import {Ngface} from '../../../ngface-models';
 import {Overlay, OverlayRef} from '@angular/cdk/overlay';
@@ -23,6 +23,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSortModule } from '@angular/material/sort';
 import { NgClass } from '@angular/common';
 
+/** The panel is as wide as the column, but it must remain usable in case of narrow and wide columns too */
+const MIN_PANEL_WIDTH = 220;
+const MAX_PANEL_WIDTH = 600;
+
 @Component({
     exportAs: 'ngFaceSortFilterHeader',
     selector: '[ngface-sort-filter-header]',
@@ -30,7 +34,7 @@ import { NgClass } from '@angular/common';
     styleUrls: ['./sort-filter-header.component.scss'],
     imports: [MatSortModule, NgClass, MatIconModule, ExcelFilterComponent]
 })
-export class SortFilterHeaderComponent
+export class SortFilterHeaderComponent implements OnDestroy
 {
   @ViewChild('excel_filter') templateExcelFilter!: TemplateRef<unknown>;
 
@@ -67,28 +71,45 @@ export class SortFilterHeaderComponent
   {
   }
 
+  ngOnDestroy(): void
+  {
+    this.closeOverlay();
+  }
+
+
+  private closeOverlay(): void
+  {
+    this.overlayRef?.dispose();
+    this.overlayRef = undefined;
+  }
+
+
   onFilterIconClick($event: MouseEvent): void
   {
+    this.closeOverlay();
     this.overlayRef = this.overlay.create({
       hasBackdrop: true,
       backdropClass: 'cdk-overlay-transparent-backdrop',
-      panelClass: 'mat-elevation-z8',
+      width: this.el.nativeElement.getBoundingClientRect().width,
+      minWidth: MIN_PANEL_WIDTH,
+      maxWidth: MAX_PANEL_WIDTH,
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      // Below the filter icon if possible, otherwise aligned to the other side of the column, or above the header
       positionStrategy: this.overlay
         .position()
         .flexibleConnectedTo(this.el)
+        .withFlexibleDimensions(false)
+        .withViewportMargin(8)
         .withPositions([
-          {
-            originX: 'end',
-            originY: 'bottom',
-            overlayX: 'end',
-            overlayY: 'top'
-          }
+          {originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top'},
+          {originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top'},
+          {originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom'},
+          {originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom'}
         ])
     });
     const templatePortal = new TemplatePortal(this.templateExcelFilter, this.viewContainerRef);
     this.overlayRef.attach(templatePortal);
-    this.overlayRef.backdropClick().subscribe(() => this.overlayRef?.detach());
+    this.overlayRef.backdropClick().subscribe(() => this.closeOverlay());
   }
 
 
@@ -99,13 +120,12 @@ export class SortFilterHeaderComponent
 
   onFiltererChange($event: FilterChangeEvent): void
   {
-    console.log($event);
     this.filterer = $event.filterer;
     if (this.filterer)
     {
       this.filterer.active = $event.changed;
     }
-    this.overlayRef?.detach();
+    this.closeOverlay();
     if ($event.changed)
     {
       this.filtererChangeEvent.emit($event.filterer);
@@ -129,6 +149,6 @@ export class SortFilterHeaderComponent
 
   onExcelFilterClosed($event: void): void
   {
-    this.overlayRef?.detach();
+    this.closeOverlay();
   }
 }

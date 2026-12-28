@@ -14,20 +14,13 @@
  * limitations under the License.
  */
 
-import {FormControl, FormGroupDirective, NgForm} from '@angular/forms';
+import {FormControl} from '@angular/forms';
 import {Component, Input} from '@angular/core';
-import {ErrorStateMatcher} from '@angular/material/core';
 import {Ngface} from '../ngface-models';
+import {MyErrorStateMatcher} from './input-base.component';
 
-/** Error when invalid control is dirty, touched, or submitted. */
-export class MyErrorStateMatcher implements ErrorStateMatcher
-{
-  isErrorState(control: FormControl | null, form: FormGroupDirective | NgForm | null): boolean
-  {
-    const isSubmitted = form && form.submitted;
-    return !!(control && control.invalid && (control.dirty || control.touched || isSubmitted));
-  }
-}
+// It was declared also here, keep it importable from this file
+export {MyErrorStateMatcher};
 
 
 @Component({

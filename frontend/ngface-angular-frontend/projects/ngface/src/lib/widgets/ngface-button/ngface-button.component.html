@@ -14,20 +14,23 @@
   ~ limitations under the License.
   -->
 
-<button mat-raised-button [ngClass]="getClass()" responsiveClass="ngface-button"
+<button #button mat-raised-button [ngClass]="getClass()" responsiveClass="ngface-button"
         [id]="getData().id"
         [disabled]="!isEnabled()"
         [matBadgeHidden]="!isEnabled()"
         [matTooltip]="getData().hint"
         [matBadge]="getBadge()"
         matBadgeColor="warn"
+        [attr.aria-haspopup]="hasOptions() ? 'menu' : null"
+        (keydown.arrowdown)="openOptions($event)"
 >
     <span class="ngface-button-label" (click)="!isEnabled() ? $event.stopPropagation() : undefined">
         {{getData().label}}
     </span>
     @if (hasOptions()) {
         <span class="ngface-button-separator"></span>
-        <span class="ngface-button-arrow" [matMenuTriggerFor]="optionsMenu"
+        <span class="ngface-button-arrow" [matMenuTriggerFor]="isEnabled() ? optionsMenu : null"
+              [matMenuTriggerRestoreFocus]="false" (menuClosed)="button.focus()"
               (click)="$event.stopPropagation()">
             <mat-icon>expand_more</mat-icon>
         </span>

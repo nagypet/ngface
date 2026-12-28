@@ -16,13 +16,10 @@
 
 package hu.perit.ngface.core.widget.table.cell;
 
-import org.jsoup.Jsoup;
-import org.jsoup.safety.Safelist;
+import hu.perit.ngface.core.util.HtmlSanitizer;
 
 public class TextCell extends Cell<String, TextCell>
 {
-    private static final Safelist SAFELIST = Safelist.relaxed().addAttributes(":all", "style");
-
     public TextCell(String text)
     {
         super(text);
@@ -37,10 +34,6 @@ public class TextCell extends Cell<String, TextCell>
     @Override
     public String getValue()
     {
-        String val = super.getValue();
-        if (val == null) {
-            return null;
-        }
-        return Jsoup.clean(val, SAFELIST);
+        return HtmlSanitizer.sanitize(super.getValue());
     }
 }

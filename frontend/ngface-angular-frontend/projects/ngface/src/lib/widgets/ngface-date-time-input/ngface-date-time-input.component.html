@@ -17,7 +17,7 @@
 <div responsiveClass="date-time-container ngface-input-field ngface-date-time-input">
   <mat-form-field responsiveClass="date-input" [floatLabel]="floatLabelControl.value"
                   [subscriptSizing]="'dynamic'">
-    <mat-label>{{ getData().label }} - Date</mat-label>
+    <mat-label>{{ getData().label }} - {{ ngfaceTexts.date }}</mat-label>
     <input matInput autocomplete="off" [matDatepicker]="picker"
            [formControl]="formControl"
            [required]="isRequired()"
@@ -32,13 +32,13 @@
   </mat-form-field>
   <mat-form-field responsiveClass="time-input" [floatLabel]="floatLabelControl.value"
                   [subscriptSizing]="'dynamic'">
-    <mat-label>Time</mat-label>
+    <mat-label>{{ ngfaceTexts.time }}</mat-label>
     <input matInput autocomplete="off"
            [formControl]="timeControl"
            [required]="isRequired()"
     >
     @if (timeControl.errors) {
-      <mat-error>Invalid time format!</mat-error>
+      <mat-error>{{ ngfaceTexts.invalidTimeFormat }}</mat-error>
     }
   </mat-form-field>
 </div>

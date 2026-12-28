@@ -14,37 +14,42 @@
   ~ limitations under the License.
   -->
 
-<div class="ngface-excel-filter" (click)="$event.stopPropagation()">
-  <div class="links">
-    <button type="button" (click)="onClearFilter()">Clear filter</button>
-  </div>
+<div class="ngface-excel-filter" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+     (click)="$event.stopPropagation()"
+     (keydown.escape)="onCancel()"
+>
   <div class="searchbox">
-    <input type="text" placeholder="Search..." [formControl]="formControlSearch"
-           (debounceInput)="onSearchTextChange($event)" cdkTrapFocus
-           [cdkTrapFocusAutoCapture]="true"
+    <mat-icon class="material-symbols-outlined">search</mat-icon>
+    <input type="text" [placeholder]="texts.search" [formControl]="formControlSearch" cdkFocusInitial
+           (debounceInput)="onSearchTextChange($event)"
            [debounceTime]="500"
-           (keydown.escape)="onCancel()"
            (keydown.enter)="onOk()"
     >
-    <mat-icon>search</mat-icon>
   </div>
-  <div class="listbox">
+  <div class="listbox" [class.remote]="filterer?.valueSet?.remote">
     @for (valueSetItem of valueSetProvider.getVisibleItems();track valueSetItem) {
-      <div class="list-item" (click)="onItemSelected(valueSetItem)">
-        @if (valueSetItem.selectable) {
+      @if (valueSetItem.selectable) {
+        <div class="list-item" [class.master]="valueSetItem.masterSelect" (click)="onItemSelected(valueSetItem)">
           <mat-checkbox
+            [aria-label]="valueSetItem.text"
             [ngModel]="valueSetItem.masterSelect ? isAllSelected(valueSetItem): valueSetItem.selected"
             [disabled]="!isCheckBoxEnabled(valueSetItem)"
             [indeterminate]="isAnySelected(valueSetItem) && !isAllSelected(valueSetItem)"
             (ngModelChange)="onCheckBoxClicked(valueSetItem, $event)"
-            (click)="$event.stopPropagation()">{{ valueSetItem.text }}
-          </mat-checkbox>
-        }
-      </div>
+            (click)="$event.stopPropagation()"/>
+          <span class="list-text" [title]="valueSetItem.text">{{ valueSetItem.text }}</span>
+        </div>
+      } @else {
+        <div class="list-info">{{ valueSetItem.text }}</div>
+      }
     }
   </div>
-  <div class="action-bar" style="background-color: white">
-    <button mat-button (click)="onOk()">OK</button>
-    <button mat-button (click)="onCancel()">Cancel</button>
+  <button type="button" class="clear-filter" (click)="onClearFilter()">
+    <mat-icon class="material-symbols-outlined">filter_alt_off</mat-icon>
+    {{ texts.clearFilter }}
+  </button>
+  <div class="action-bar">
+    <ngface-button [formdata]="buttons" [widgetid]="BUTTON_OK" (click)="onOk()"/>
+    <ngface-button [formdata]="buttons" [widgetid]="BUTTON_CANCEL" (click)="onCancel()"/>
   </div>
 </div>

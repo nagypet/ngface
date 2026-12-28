@@ -15,6 +15,7 @@
  */
 
 import {Ngface} from '../../../ngface-models';
+import {DEFAULT_NGFACE_TEXTS, NgfaceTexts} from '../../../ngface-texts';
 import {ValueSetItem} from '../../types';
 
 export class ValueSetProvider
@@ -28,12 +29,12 @@ export class ValueSetProvider
 
     if (valueSet)
     {
-      this._valueSetItems.push({masterSelect: true, text: '(Select All)', selected: true, selectable: true});
+      this._valueSetItems.push({masterSelect: true, text: this.texts.selectAll, selected: true, selectable: true});
       if (valueSet.values)
       {
         valueSet.values.forEach(item => this._valueSetItems.push({
           masterSelect: false,
-          text: item.text ?? '(Blanks)',
+          text: item.text ?? this.texts.blanks,
           selected: item.selected,
           selectable: true
         }));
@@ -43,7 +44,7 @@ export class ValueSetProvider
       {
         this._valueSetItems.push({
           masterSelect: false,
-          text: 'The list is truncated...',
+          text: this.texts.listTruncated,
           selected: false,
           selectable: false
         });
@@ -90,7 +91,7 @@ export class ValueSetProvider
     return this._truncated;
   }
 
-  constructor(filterer?: Ngface.Filterer)
+  constructor(filterer?: Ngface.Filterer, private texts: Readonly<NgfaceTexts> = DEFAULT_NGFACE_TEXTS)
   {
     this.remote = filterer?.valueSet.remote ?? false;
     this._truncated = filterer?.valueSet?.truncated ?? false;
@@ -100,7 +101,7 @@ export class ValueSetProvider
   // Filter _criteria by searchText
   private applySearchText(): ValueSetItem[]
   {
-    return this._valueSetItems.filter(c => c.masterSelect || this.contains(c.text, this._searchText));
+    return this._valueSetItems.filter(c => c.masterSelect || !c.selectable || this.contains(c.text, this._searchText));
   }
 
   // returns true if text contains searchTerm

@@ -19,7 +19,7 @@ import {Pipe, PipeTransform} from '@angular/core';
 @Pipe({standalone: true, name: 'bytes'})
 export class BytesPipe implements PipeTransform
 {
-  public transform(bytes?: number): string
+  public transform(bytes?: number, bytesUnit = 'bytes'): string
   {
     if (!bytes)
     {
@@ -33,7 +33,7 @@ export class BytesPipe implements PipeTransform
     {
       return '0';
     }
-    const units = ['bytes', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    const units = [bytesUnit, 'KB', 'MB', 'GB', 'TB', 'PB'];
     const value = Math.floor(Math.log(bytes) / Math.log(1024));
     return (bytes / Math.pow(1024, Math.floor(value))).toFixed(1) + ' ' + units[value];
   }

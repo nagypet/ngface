@@ -33,10 +33,10 @@ export class FileDownloadUtils
       else
       {
         // Fallback to regular filename parameter
-        const match = contentDisposition.match(/filename="(.+)"/);
-        if (match && match[1])
+        const match = contentDisposition.match(/filename=(?:"((?:[^"\\]|\\.)+)"|([^\s;"]+))/i);
+        if (match)
         {
-          filename = match[1];
+          filename = match[1] ?? match[2];
         }
       }
     }

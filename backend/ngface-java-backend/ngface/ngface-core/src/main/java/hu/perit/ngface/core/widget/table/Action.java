@@ -16,6 +16,7 @@
 
 package hu.perit.ngface.core.widget.table;
 
+import hu.perit.ngface.core.util.HtmlSanitizer;
 import jakarta.annotation.Nullable;
 import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
@@ -24,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -70,6 +72,22 @@ public class Action
     public Action()
     {
         this.id = null;
+    }
+
+
+    public String getText()
+    {
+        return isTextRenderedAsHtml() ? HtmlSanitizer.sanitize(this.text) : this.text;
+    }
+
+
+    /**
+     * Buttons and menu items display plain text, sanitizing would show them an & as &amp;amp;. A menu item has no style of its own,
+     * so it cannot be recognized here, but a text without a tag is harmless anyway.
+     */
+    private boolean isTextRenderedAsHtml()
+    {
+        return (this.style == Style.LINK || this.style == Style.ICON) && StringUtils.contains(this.text, '<');
     }
 
 

@@ -19,6 +19,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  inject,
   Inject,
   Input,
   LOCALE_ID,
@@ -37,13 +38,13 @@ import {MatCheckboxChange, MatCheckboxModule} from '@angular/material/checkbox';
 import {NumericFormatter} from '../../numeric-formatter';
 import {ValueSetSearchEvent} from './excel-filter/excel-filter.component';
 import {Ngface} from '../../ngface-models';
+import {NGFACE_TEXTS} from '../../ngface-texts';
 import {SafeHtmlPipe} from '../../directives/safe-html.pipe';
 import {MatIconModule} from '@angular/material/icon';
 import {MatButtonModule} from '@angular/material/button';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {MatMenuModule} from '@angular/material/menu';
 import {SortFilterHeaderComponent} from './sort-filter-header/sort-filter-header.component';
-import {NgScrollbarModule} from 'ngx-scrollbar';
 import {NgClass} from '@angular/common';
 import {ResponsiveClassDirective} from '../../directives/responsive-class-directive';
 import {HideTooltipOnClickDirective} from '../../directives/hide-tooltip-on-click-directive';
@@ -89,7 +90,6 @@ export interface TableMasterToggleEvent
     styleUrls: ['./ngface-data-table.component.scss'],
     imports: [
         NgClass,
-        NgScrollbarModule,
         MatTableModule,
         MatSortModule,
         MatCheckboxModule,
@@ -135,7 +135,8 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   /** Exists only if the table data has a paginator */
   @ViewChild(MatPaginator) matPaginator?: MatPaginator;
-  @ViewChild(MatSort) matSort!: MatSort;
+  /** Static, because it is needed already by the first ngOnChanges */
+  @ViewChild(MatSort, {static: true}) matSort!: MatSort;
   dataSource: DataTableDataSource = new DataTableDataSource();
 
   activeFilterer: { [index: string]: Ngface.Filterer } = {};
@@ -145,6 +146,8 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   columnGroups: string[] = [];
 
   private subscriptions = new Array<Subscription | undefined>();
+
+  private readonly texts = inject(NGFACE_TEXTS);
 
 
   constructor(@Inject(LOCALE_ID) public locale: string,
@@ -198,84 +201,6 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
         this.activeFilterer[filterer.column] = filterer;
       }
     });
-
-    this.setHeightScrollableArea();
-  }
-
-
-  private setHeightScrollableArea(): void
-  {
-    const scrollableArea = this.getScrollableAreaElement();
-    if (scrollableArea)
-    {
-      scrollableArea.style.height = this.heightpx.toString() + 'px';
-    }
-  }
-
-
-  private getScrollableAreaElement(): HTMLElement | undefined
-  {
-    return this.findHtmlElementByName(this.el.nativeElement, 'NG-SCROLLBAR');
-  }
-
-
-  private setHeightScrollbarY(): void
-  {
-    const scrollableArea = this.getScrollableAreaElement();
-    if (scrollableArea)
-    {
-      const scrollbarY = this.findHtmlElementByName(scrollableArea, 'SCROLLBAR-Y');
-      if (scrollbarY)
-      {
-        const thead = this.findHtmlElementByName(this.el.nativeElement.childNodes[0], 'THEAD');
-        const tfoot = this.findHtmlElementByName(this.el.nativeElement.childNodes[0], 'TFOOT');
-        const tHeadHeight = thead?.getBoundingClientRect().height ?? 0;
-        const tFootHeight = tfoot?.getBoundingClientRect().height ?? 0;
-        scrollbarY.style.top = tHeadHeight > 0 ? tHeadHeight.toString() + 'px' : '36px';
-        scrollbarY.style.bottom = tFootHeight > 0 ? tFootHeight.toString() + 'px' : '12px';
-        scrollbarY.style.display = 'flex';
-        //this.scrollable?.update();
-      }
-    }
-  }
-
-
-  private findHtmlElementByName(rootNode: ChildNode, name: string): HTMLElement | undefined
-  {
-    return this.findChildNodeByName(rootNode, name) as HTMLElement;
-  }
-
-
-  private findChildNodeByName(rootNode: ChildNode, name: string): ChildNode | undefined
-  {
-    if (rootNode.nodeName === name)
-    {
-      return rootNode;
-    }
-
-    const childNodes = this.getChildNodes(rootNode);
-    for (const node of childNodes)
-    {
-      const childNode = this.findChildNodeByName(node, name);
-      if (childNode !== undefined)
-      {
-        return childNode;
-      }
-    }
-
-    return undefined;
-  }
-
-
-  private getChildNodes(node: Node): ChildNode[]
-  {
-    const children: ChildNode[] = [];
-    if (node.hasChildNodes())
-    {
-      node.childNodes.forEach((child: ChildNode) => children.push(child));
-    }
-
-    return children;
   }
 
 
@@ -286,8 +211,6 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
         tap(() => this.reloadTable())
       )
       .subscribe());
-
-    setTimeout(() => this.setHeightScrollbarY(), 500);
   }
 
 
@@ -295,7 +218,7 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   {
     const paramsChangeEvent: TableViewParamsChangeEvent = {
       paginator: this.matPaginator ? {
-        pageIndex: this.matPaginator.pageIndex,
+        pageIndex: pageIndex ?? this.matPaginator.pageIndex,
         pageSize: this.matPaginator.pageSize,
         length: this.matPaginator.length,
         pageSizeOptions: this.matPaginator.pageSizeOptions
@@ -349,7 +272,7 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   getText(v: Ngface.ValueSet.Item): DataRetrievalParams.Filter.Item
   {
-    return v.text !== '(Blanks)' ? {text: v.text} : {text: null};
+    return v.text !== this.texts.blanks ? {text: v.text} : {text: null};
   }
 
 
@@ -357,6 +280,13 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   {
     const headerText = this.getData().columns[column]?.text;
     return headerText ? headerText : column;
+  }
+
+
+  /** The backend may omit a cell */
+  private getCell(row: Ngface.Row<any>, column: string): Ngface.Cell<any, any> | undefined
+  {
+    return row.cells[column];
   }
 
 
@@ -380,7 +310,7 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
     if (cell.type === 'NumericCell')
     {
       const numericCell = cell as NumericCell;
-      let formattedNumber = numericCell.format.prefix ?? '' + NumericFormatter.getFormattedValueAsText(numericCell.value, numericCell.format.precision, numericCell.format.digitGrouping, this.locale);
+      let formattedNumber = (numericCell.format.prefix ?? '') + NumericFormatter.getFormattedValueAsText(numericCell.value, numericCell.format.precision, numericCell.format.digitGrouping, this.locale);
       if (numericCell.format.suffix)
       {
         formattedNumber += ' ' + numericCell.format.suffix;
@@ -400,8 +330,8 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   getCellLabel(row: Ngface.Row<any>, column: string): string
   {
-    const cell = row.cells[column];
-    if (!cell.value)
+    const cell = this.getCell(row, column);
+    if (cell?.value == null || cell.value === '')
     {
       return '';
     }
@@ -563,37 +493,26 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   isActionCell(row: Ngface.Row<any>, column: string): boolean
   {
-    const cell = row.cells[column];
-    return cell.type === 'ActionCell';
+    return this.getCell(row, column)?.type === 'ActionCell';
   }
 
 
   hasIcon(row: Ngface.Row<any>, column: string): boolean
   {
-    const cell = row.cells[column];
-    return !!(cell.icon && cell.icon.code && cell.icon.code.length > 0);
+    return !!this.getIcon(row, column);
   }
 
 
   getIcon(row: Ngface.Row<any>, column: string): Ngface.Icon | null
   {
-    const cell = row.cells[column];
-    if (cell.icon && cell.icon.code && cell.icon.code.length > 0)
-    {
-      return cell.icon;
-    }
-    return null;
+    const icon = this.getCell(row, column)?.icon;
+    return icon?.code ? icon : null;
   }
 
 
   getCellStyle(row: Ngface.Row<any>, column: string): string | null
   {
-    const cell = row.cells[column];
-    if (cell.style)
-    {
-      return cell.style;
-    }
-    return null;
+    return this.getCell(row, column)?.style || null;
   }
 
 
@@ -694,7 +613,7 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
 
   getActions(row: Ngface.Row<any>, column: string): Ngface.Action[] | null
   {
-    if (row.cells[column].type === 'ActionCell')
+    if (this.isActionCell(row, column))
     {
       return (row.cells[column] as ActionCell).value;
     }
@@ -702,9 +621,15 @@ export class NgfaceDataTableComponent implements OnDestroy, OnChanges, AfterView
   }
 
 
-  getActionClass(action: Ngface.Action): string
+  isActionEnabled(row: Ngface.Row<any> | undefined, action: Ngface.Action): boolean
   {
-    if (action.enabled)
+    return action.forceEnabled || (action.enabled && !row?.disabled);
+  }
+
+
+  getActionClass(action: Ngface.Action, row?: Ngface.Row<any>): string
+  {
+    if (this.isActionEnabled(row, action))
     {
       return 'ngface-mat-icon-enabled';
     }

@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, inject, Input, OnInit, Output} from '@angular/core';
 import {FormControl, FormsModule, ReactiveFormsModule} from '@angular/forms';
 import {ValueSetProvider} from './value-set-provider';
 import {Ngface} from '../../../ngface-models';
-import {MatButtonModule} from '@angular/material/button';
 import {MatCheckboxModule} from '@angular/material/checkbox';
 import {MatIconModule} from '@angular/material/icon';
 import {DebounceInputDirective} from '../../../directives/debounce-input-directive';
 import {A11yModule} from '@angular/cdk/a11y';
+import {NgfaceButtonComponent} from '../../ngface-button/ngface-button.component';
+import {NgfaceWidgetFactory} from '../../ngface-widget-factory';
+import {NGFACE_TEXTS} from '../../../ngface-texts';
 import {ValueSetItem} from '../../types';
 
 
@@ -44,10 +46,24 @@ export interface FilterChangeEvent
     selector: 'ngface-excel-filter',
     templateUrl: './excel-filter.component.html',
     styleUrls: ['./excel-filter.component.scss'],
-    imports: [ReactiveFormsModule, A11yModule, DebounceInputDirective, MatIconModule, MatCheckboxModule, FormsModule, MatButtonModule]
+    imports: [ReactiveFormsModule, A11yModule, DebounceInputDirective, MatIconModule, MatCheckboxModule, FormsModule, NgfaceButtonComponent]
 })
 export class ExcelFilterComponent implements OnInit
 {
+  protected readonly BUTTON_OK = 'excel-filter-ok';
+  protected readonly BUTTON_CANCEL = 'excel-filter-cancel';
+
+  protected readonly texts = inject(NGFACE_TEXTS);
+
+  protected readonly buttons: Ngface.Form = {
+    id: 'excel-filter',
+    title: '',
+    widgets: {
+      [this.BUTTON_OK]: NgfaceWidgetFactory.createButton({id: this.BUTTON_OK, label: this.texts.ok, style: 'PRIMARY'}),
+      [this.BUTTON_CANCEL]: NgfaceWidgetFactory.createButton({id: this.BUTTON_CANCEL, label: this.texts.cancel, style: 'NONE'})
+    }
+  };
+
   formControlSearch: FormControl<string> = new FormControl<string>('', {nonNullable: true});
 
   @Input()
@@ -76,12 +92,12 @@ export class ExcelFilterComponent implements OnInit
     if (this.filterer?.active)
     {
       this.formControlSearch.setValue(this.filterer?.searchText);
-      this.valueSetProvider = new ValueSetProvider(this.filterer);
+      this.valueSetProvider = new ValueSetProvider(this.filterer, this.texts);
     }
     else
     {
       this.formControlSearch.setValue('');
-      this.valueSetProvider = new ValueSetProvider(this.filterer);
+      this.valueSetProvider = new ValueSetProvider(this.filterer, this.texts);
       this.valueSetProvider.clearFilter();
       this.reloadValueSetFromServer('');
     }
@@ -90,6 +106,11 @@ export class ExcelFilterComponent implements OnInit
 
   onItemSelected(choice: ValueSetItem, b?: boolean): void
   {
+    if (!choice.selectable)
+    {
+      return;
+    }
+
     const newValue = b ?? !choice.selected;
     if (choice.masterSelect)
     {
@@ -116,6 +137,16 @@ export class ExcelFilterComponent implements OnInit
 
   onOk(): void
   {
+    if (this.isSearchPending())
+    {
+      this.onSearchTextChange(this.formControlSearch.value);
+      if (this.filterer?.valueSet.remote)
+      {
+        // The matching values are not loaded yet, the user can apply the filter when they are displayed
+        return;
+      }
+    }
+
     if (this.filterer)
     {
       const newFilterer = this.getNewFilterer();
@@ -125,6 +156,13 @@ export class ExcelFilterComponent implements OnInit
         this.filterer = newFilterer;
       }
     }
+  }
+
+
+  /** The user may press Enter before the debounce time of the search box elapses */
+  private isSearchPending(): boolean
+  {
+    return (this.formControlSearch.value ?? '') !== (this.valueSetProvider.searchText ?? '');
   }
 
 
@@ -193,7 +231,7 @@ export class ExcelFilterComponent implements OnInit
     }
     else
     {
-      return !!this.valueSetProvider.getVisibleItems().find(c => !c.masterSelect);
+      return !!this.valueSetProvider.getVisibleItems().find(c => !c.masterSelect && c.selectable);
     }
   }
 

@@ -14,20 +14,21 @@
  * limitations under the License.
  */
 
-import {Component, Inject, LOCALE_ID, OnInit} from '@angular/core';
+import {Component, inject, Inject, LOCALE_ID, OnInit} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {HttpErrorResponse} from '@angular/common/http';
 import {MAT_DIALOG_DATA, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {BehaviorSubject} from 'rxjs';
 import {ErrorService} from '../../services/error.service';
 import {A11yModule} from '@angular/cdk/a11y';
 import {MatButtonModule} from '@angular/material/button';
-import {NgScrollbarModule} from 'ngx-scrollbar';
 import { formatDate } from '@angular/common';
 import {MatIconModule} from '@angular/material/icon';
 import {ResponsiveClassDirective} from '../../directives/responsive-class-directive';
 import {DeviceTypeService} from '../../services/device-type.service';
 import {NgfaceButtonComponent} from '../../widgets/ngface-button/ngface-button.component';
 import {Ngface} from '../../ngface-models';
+import {NGFACE_TEXTS} from '../../ngface-texts';
 
 export interface SpvitaminErrorResponse
 {
@@ -74,7 +75,6 @@ export interface StackTraceElement
     imports: [
     MatDialogModule,
     MatIconModule,
-    NgScrollbarModule,
     MatButtonModule,
     A11yModule,
     ResponsiveClassDirective,
@@ -83,7 +83,9 @@ export interface StackTraceElement
 })
 export class NgfaceErrorDialogComponent implements OnInit
 {
-  formData = NgfaceErrorDialogComponent.getFormData();
+  private readonly texts = inject(NGFACE_TEXTS);
+
+  formData = this.getFormData();
   public showDetails = false;
   private data: ErrorResponse = {
     timestamp: new Date(),
@@ -102,7 +104,8 @@ export class NgfaceErrorDialogComponent implements OnInit
               public deviceTypeService: DeviceTypeService
   )
   {
-    inputData.subscribe(error =>
+    // The subject outlives the dialog
+    inputData.pipe(takeUntilDestroyed()).subscribe(error =>
     {
       if (error?.error && error?.error.timestamp && error?.error.exception)
       {
@@ -133,21 +136,21 @@ export class NgfaceErrorDialogComponent implements OnInit
     });
   }
 
-  private static getFormData(): Ngface.Form
+  private getFormData(): Ngface.Form
   {
-    return {id: 'ngface-error-dialog', title: '', widgets: NgfaceErrorDialogComponent.getWidgets()};
+    return {id: 'ngface-error-dialog', title: '', widgets: this.getWidgets()};
   }
 
 
-  private static getWidgets(): { [index: string]: Ngface.Button; }
+  private getWidgets(): { [index: string]: Ngface.Button; }
   {
     return {
-      'button-close': this.getButton('button-close', 'Close', 'PRIMARY'),
-      'button-info': this.getButton('button-info', 'Technical info', 'NONE')
+      'button-close': this.getButton('button-close', this.texts.close, 'PRIMARY'),
+      'button-info': this.getButton('button-info', this.texts.technicalInfo, 'NONE')
     };
   }
 
-  private static getButton(buttonId: string, label: string, style: Ngface.Button.Style): Ngface.Button
+  private getButton(buttonId: string, label: string, style: Ngface.Button.Style): Ngface.Button
   {
     return {id: buttonId, type: 'Button', label, style, badge: '', hint: '', data: {type: 'VoidWidgetData'}, enabled: true, options: null};
   }
@@ -190,15 +193,15 @@ export class NgfaceErrorDialogComponent implements OnInit
     if (this.data?.exception?.exceptionClass === 'hu.perit.spvitamin.core.exception.ApplicationException' ||
       this.data?.exception?.exceptionClass === 'hu.perit.spvitamin.core.exception.ApplicationRuntimeException')
     {
-      return this.data?.message ?? 'Unknown error';
+      return this.data?.message ?? this.texts.unknownError;
     }
 
     if (this.data.status === 408)
     {
-      return this.data?.message ?? 'Timeout';
+      return this.data?.message ?? this.texts.timeout;
     }
 
-    return 'An error occurred!';
+    return this.texts.errorOccurred;
   }
 
   public getErrorDetails(): string
@@ -211,7 +214,7 @@ export class NgfaceErrorDialogComponent implements OnInit
     details += `Status: ${this.data.status} - ${this.inputData.value?.statusText}`;
     if (this.data.timestamp)
     {
-      const formattedDate = formatDate(this.data.timestamp, 'yyyy-MM-dd hh:mm:ss zzzz', this.locale, '');
+      const formattedDate = formatDate(this.data.timestamp, 'yyyy-MM-dd HH:mm:ss zzzz', this.locale, '');
       details += `<br>Timestamp: ${formattedDate}`;
     }
     details += `<br>Message: ${this.data.message}`;

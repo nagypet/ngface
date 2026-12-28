@@ -96,7 +96,7 @@ export class NgfaceAutocompleteComponent extends InputBaseComponent implements O
   onValueSetChange: EventEmitter<AutocompleteValueSetChangeEvent> = new EventEmitter();
 
 
-  protected valueSetProvider = new AutocompleteValueSetProvider();
+  protected valueSetProvider = new AutocompleteValueSetProvider(this.ngfaceTexts);
 
   private isValueSetEmpty = true;
 
@@ -128,8 +128,13 @@ export class NgfaceAutocompleteComponent extends InputBaseComponent implements O
   override ngOnChanges(changes: { [propName: string]: SimpleChange }): void
   {
     super.ngOnChanges(changes);
-    this.valueSetProvider.valueSet = this.getData().data.extendedReadOnlyData.valueSet;
-    this.valueSetProvider.setMultiselect = this.multiselect;
+    // The change of any other input must not overwrite the options loaded from the backend
+    if (this.isWidgetChanged(changes) || changes['multiselect'])
+    {
+      // Must be set first, because the list is built when setting the value set
+      this.valueSetProvider.setMultiselect = this.multiselect;
+      this.valueSetProvider.valueSet = this.getData().data.extendedReadOnlyData.valueSet;
+    }
   }
 
 
@@ -257,7 +262,7 @@ export class NgfaceAutocompleteComponent extends InputBaseComponent implements O
     }
     else
     {
-      return !!this.valueSetProvider.filteredOptions$.subscribe(options => options.find(c => !c.masterSelect));
+      return this.valueSetProvider.hasSelectableOption();
     }
   }
 

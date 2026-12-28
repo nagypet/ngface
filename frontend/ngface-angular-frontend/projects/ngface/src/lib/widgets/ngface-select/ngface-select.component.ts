@@ -51,7 +51,10 @@ export class NgfaceSelectComponent extends InputBaseComponent implements OnChang
   override ngOnChanges(changes: { [propName: string]: SimpleChange }): void
   {
     super.ngOnChanges(changes);
-    this.formControl.setValue(this.getData()?.data?.selected);
+    if (this.isWidgetChanged(changes))
+    {
+      this.formControl.setValue(this.getData()?.data?.selected);
+    }
   }
 
   getData(): Ngface.Select
@@ -76,13 +79,13 @@ export class NgfaceSelectComponent extends InputBaseComponent implements OnChang
 
   getOptionIds(): string[]
   {
-    return Object.keys(this.getData().data?.options);
+    return Object.keys(this.getData().data?.options ?? {});
   }
 
 
   getOptionValue(id: string): string | null
   {
-    return this.getData().data?.options[id];
+    return this.getData().data?.options?.[id] ?? null;
   }
 
 

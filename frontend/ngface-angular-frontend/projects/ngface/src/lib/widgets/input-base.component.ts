@@ -15,9 +15,10 @@
  */
 
 import {AbstractControl, FormControl, FormGroupDirective, NgForm, ValidatorFn, Validators} from '@angular/forms';
-import {Component, Input, OnChanges, SimpleChange} from '@angular/core';
+import {Component, inject, Input, OnChanges, SimpleChange} from '@angular/core';
 import {ErrorStateMatcher} from '@angular/material/core';
 import {Ngface} from '../ngface-models';
+import {NGFACE_TEXTS} from '../ngface-texts';
 
 /** Error when invalid control is dirty, touched, or submitted. */
 export class MyErrorStateMatcher implements ErrorStateMatcher
@@ -71,6 +72,8 @@ export abstract class InputBaseComponent implements OnChanges
 
   errorStateMatcher = new MyErrorStateMatcher();
 
+  protected readonly ngfaceTexts = inject(NGFACE_TEXTS);
+
   protected constructor()
   {
   }
@@ -78,6 +81,11 @@ export abstract class InputBaseComponent implements OnChanges
 
   ngOnChanges(changes: { [propName: string]: SimpleChange }): void
   {
+    if (!this.isWidgetChanged(changes))
+    {
+      return;
+    }
+
     const value = this.getData().data?.value;
     //console.log('ngOnChanges: ' + value);
 
@@ -94,6 +102,15 @@ export abstract class InputBaseComponent implements OnChanges
 
     // Enabled status
     this.getData().enabled ? this.formControl.enable() : this.formControl.disable();
+  }
+
+
+  /**
+   * The change of any other input (e.g. focused) must not overwrite the value entered by the user
+   */
+  protected isWidgetChanged(changes: { [propName: string]: SimpleChange }): boolean
+  {
+    return !!(changes['formdata'] || changes['widgetid']);
   }
 
 
@@ -167,12 +184,28 @@ export abstract class InputBaseComponent implements OnChanges
    */
   protected getValidatorFrom(validators: Ngface.Validator[] | undefined, name: string): Ngface.Validator | undefined
   {
+    return this.getValidatorsFrom(validators, name)[0];
+  }
+
+
+  private getValidatorsFrom(validators: Ngface.Validator[] | undefined, name: string): Ngface.Validator[]
+  {
     let validatorName = name;
     if (name === 'minlength' || name === 'maxlength')
     {
       validatorName = 'Size';
     }
-    return validators?.find(c => c.type.toLowerCase() === validatorName.toLowerCase());
+    return validators?.filter(c => c.type.toLowerCase() === validatorName.toLowerCase()) ?? [];
+  }
+
+
+  /**
+   * There may be more validators of the same type, e.g. two patterns with different messages
+   */
+  private getFailedValidatorFrom(validators: Ngface.Validator[] | undefined, name: string, control: AbstractControl): Ngface.Validator | undefined
+  {
+    const candidates = this.getValidatorsFrom(validators, name);
+    return candidates.find(v => this.createNgValidators(v).some(ngValidator => ngValidator(control))) ?? candidates[0];
   }
 
 
@@ -221,12 +254,19 @@ export abstract class InputBaseComponent implements OnChanges
   getValidationErrorsFromFormControl(fc: AbstractControl | null, validators: Ngface.Validator[] | undefined): string[]
   {
     const validationErrors = fc?.errors;
+
+    // The entered text is not a date. The control has no value then, so the other errors would be misleading.
+    if (validationErrors?.['matDatepickerParse'])
+    {
+      return [this.ngfaceTexts.invalidDateFormat];
+    }
+
     const errorMessages = new Array<string>();
-    if (validationErrors)
+    if (fc && validationErrors)
     {
       Object.keys(validationErrors).forEach(v =>
       {
-        const validator = this.getValidatorFrom(validators, v);
+        const validator = this.getFailedValidatorFrom(validators, v, fc);
         if (validator)
         {
           errorMessages.push(validator.message);

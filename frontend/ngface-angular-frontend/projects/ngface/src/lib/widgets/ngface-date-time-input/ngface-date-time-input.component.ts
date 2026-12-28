@@ -15,14 +15,27 @@
  */
 
 import {Component, OnChanges, SimpleChange} from '@angular/core';
-import {InputBaseComponent} from '../input-base.component';
+import {InputBaseComponent, MyErrorStateMatcher} from '../input-base.component';
 import {Ngface} from '../../ngface-models';
-import {AbstractControl, FormControl, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn} from '@angular/forms';
+import {AbstractControl, FormControl, FormGroupDirective, FormsModule, NgForm, ReactiveFormsModule, ValidationErrors, ValidatorFn} from '@angular/forms';
 import {MatDatepicker, MatDatepickerInput, MatDatepickerToggle} from '@angular/material/datepicker';
 import {MatError, MatFormFieldModule, MatHint, MatLabel, MatSuffix} from '@angular/material/form-field';
 import {MatInput, MatInputModule} from '@angular/material/input';
 import {ResponsiveClassDirective} from '../../directives/responsive-class-directive';
 import {MatFormField} from '@angular/material/select';
+
+const INVALID_TIME_FORMAT = 'invalidTimeFormat';
+
+/** The invalid time makes the whole widget invalid, but must be displayed only at the time field. */
+class DateErrorStateMatcher extends MyErrorStateMatcher
+{
+  override isErrorState(control: FormControl | null, form: FormGroupDirective | NgForm | null): boolean
+  {
+    const hasDateError = Object.keys(control?.errors ?? {}).some(error => error !== INVALID_TIME_FORMAT);
+    return hasDateError && super.isErrorState(control, form);
+  }
+}
+
 
 export function timeFormatValidator(): ValidatorFn
 {
@@ -38,7 +51,7 @@ export function timeFormatValidator(): ValidatorFn
     // Regex a `HH:mm` vagy `HH:mm:ss` formátumhoz
     const isValidTime = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 
-    return isValidTime ? null : {invalidTimeFormat: {value}};
+    return isValidTime ? null : {[INVALID_TIME_FORMAT]: {value}};
   };
 }
 
@@ -73,6 +86,14 @@ export class NgfaceDateTimeInputComponent extends InputBaseComponent implements 
     return this._timeControl;
   }
 
+  override errorStateMatcher = new DateErrorStateMatcher();
+
+  private updatingFromFormdata = false;
+
+  private readonly timeValidator: ValidatorFn = () =>
+    this._timeControl.hasError(INVALID_TIME_FORMAT) ? {[INVALID_TIME_FORMAT]: true} : null;
+
+
   constructor()
   {
     super();
@@ -84,6 +105,7 @@ export class NgfaceDateTimeInputComponent extends InputBaseComponent implements 
       {
         this.onTimeControlChange(timeValue);
       }
+      this.formControl.updateValueAndValidity({emitEvent: false});
     });
 
     // Action on date control change
@@ -99,7 +121,7 @@ export class NgfaceDateTimeInputComponent extends InputBaseComponent implements 
 
   override ngOnChanges(changes: { [p: string]: SimpleChange })
   {
-    super.ngOnChanges(changes);
+    this.updateFromFormdata(changes);
     const value = this.formControl.value;
 
     try
@@ -108,16 +130,34 @@ export class NgfaceDateTimeInputComponent extends InputBaseComponent implements 
       if (date)
       {
         const timeString = this.formatTime(date);
-        this._timeControl.setValue(timeString);
+        this._timeControl.setValue(timeString, {emitEvent: false});
       }
       else
       {
-        this._timeControl.setValue(null);
+        this._timeControl.setValue(null, {emitEvent: false});
       }
     }
     catch (error)
     {
       console.error('Error processing date value:', error, value);
+    }
+
+    this.getData().enabled ? this._timeControl.enable({emitEvent: false}) : this._timeControl.disable({emitEvent: false});
+    this.formControl.addValidators(this.timeValidator);
+    this.formControl.updateValueAndValidity({emitEvent: false});
+  }
+
+
+  private updateFromFormdata(changes: { [p: string]: SimpleChange }): void
+  {
+    this.updatingFromFormdata = true;
+    try
+    {
+      super.ngOnChanges(changes);
+    }
+    finally
+    {
+      this.updatingFromFormdata = false;
     }
   }
 
@@ -169,11 +209,14 @@ export class NgfaceDateTimeInputComponent extends InputBaseComponent implements 
       // else
       // {
         const timeString = this.formatTime(date);
-        this._timeControl.setValue(timeString);
+        this._timeControl.setValue(timeString, {emitEvent: false});
       //}
 
       this.formControl.setValue(date, {emitEvent: false});
-      this.formControl.markAsDirty();
+      if (!this.updatingFromFormdata)
+      {
+        this.formControl.markAsDirty();
+      }
     }
   }
 

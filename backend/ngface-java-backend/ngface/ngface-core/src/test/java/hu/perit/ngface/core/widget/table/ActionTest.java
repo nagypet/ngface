@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -124,5 +125,47 @@ class ActionTest
         assertThat(resultMiddle.getActions()).hasSize(1);
         Action resultDeep = resultMiddle.getActions().get(0);
         assertThat(resultDeep.getStyle()).isEqualTo(Action.Style.ICON);
+    }
+
+
+    @Test
+    void testScriptIsRemovedFromTextRenderedAsHtml()
+    {
+        for (Action.Style style : List.of(Action.Style.LINK, Action.Style.ICON))
+        {
+            Action action = new Action("id").style(style).text("<span style=\"font-weight: bold;\">INV-1<img src=x onerror=alert(1)></span><script>alert(2)</script>");
+
+            assertThat(action.getText()).as(style.name())
+                    .contains("<span style=\"font-weight: bold;\">INV-1")
+                    .doesNotContain("onerror", "script", "alert");
+        }
+    }
+
+
+    @Test
+    void testScriptIsRemovedFromSerializedText() throws IOException
+    {
+        Action action = new Action("id").style(Action.Style.LINK).text("<img src=x onerror=alert(1)>");
+
+        assertThat(JSonSerializer.toJson(action)).doesNotContain("onerror");
+    }
+
+
+    @Test
+    void testTextWithoutTagIsUnchanged()
+    {
+        for (Action.Style style : Action.Style.values())
+        {
+            assertThat(new Action("id").style(style).text("Kiss & Nagy").getText()).as(style.name()).isEqualTo("Kiss & Nagy");
+            assertThat(new Action("id").style(style).text("&lt;b&gt;").getText()).as(style.name()).isEqualTo("&lt;b&gt;");
+            assertThat(new Action("id").style(style).getText()).as(style.name()).isNull();
+        }
+    }
+
+
+    @Test
+    void testPlainTextOfButtonIsUnchanged()
+    {
+        assertThat(new Action("id").style(Action.Style.BUTTON).text("< 100 & > 50").getText()).isEqualTo("< 100 & > 50");
     }
 }

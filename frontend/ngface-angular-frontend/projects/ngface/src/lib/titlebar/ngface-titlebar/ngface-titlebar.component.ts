@@ -99,7 +99,18 @@ export class NgfaceTitlebarComponent implements OnChanges
       this.tokenValidSecondsString = this.formatTime(this.tokenValidSeconds);
     }
 
-    setTimeout(() => this.ready.emit());
+    if (!this.isTokenTick(changes))
+    {
+      setTimeout(() => this.ready.emit());
+    }
+  }
+
+
+  /** The remaining time of the token changes every second, this does not affect the readiness */
+  private isTokenTick(changes: SimpleChanges): boolean
+  {
+    const changedInputs = Object.keys(changes);
+    return changedInputs.length === 1 && changedInputs[0] === 'tokenValidSeconds' && !changes['tokenValidSeconds'].firstChange;
   }
 
 

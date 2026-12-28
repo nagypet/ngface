@@ -14,24 +14,57 @@
  * limitations under the License.
  */
 
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {NgfaceWidgetFactory} from '../../widgets/ngface-widget-factory';
+import {NgfaceTitlebarComponent} from './ngface-titlebar.component';
 
-import { NgfaceTitlebarComponent } from './ngface-titlebar.component';
-
-describe('NgfaceTitlebarComponent', () => {
-  let component: NgfaceTitlebarComponent;
+describe('NgfaceTitlebarComponent', () =>
+{
   let fixture: ComponentFixture<NgfaceTitlebarComponent>;
+  let countReady: number;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [NgfaceTitlebarComponent]
-    });
+  beforeEach(() =>
+  {
     fixture = TestBed.createComponent(NgfaceTitlebarComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    countReady = 0;
+    fixture.componentInstance.ready.subscribe(() => countReady++);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+
+  // The ready event is fired asynchronously
+  async function setInput(name: string, value: unknown): Promise<void>
+  {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+  }
+
+
+  function createFormdata()
+  {
+    const titlebar = NgfaceWidgetFactory.createTitlebar('titlebar', 'App', '1.0', {items: [], defaultItemId: ''}, []);
+    return {id: 'form', title: '', widgets: {titlebar}};
+  }
+
+
+  it('should not be ready again when only the remaining time of the token changes', async () =>
+  {
+    await setInput('tokenValidSeconds', 90);
+    expect(countReady).toBe(1);
+
+    await setInput('tokenValidSeconds', 89);
+    await setInput('tokenValidSeconds', 88);
+
+    expect(countReady).toBe(1);
+    expect(fixture.nativeElement.querySelector('.session-timeout').textContent.trim()).toBe('00:01:28');
+  });
+
+
+  it('should be ready again when the content changes', async () =>
+  {
+    await setInput('widgetid', 'titlebar');
+    await setInput('formdata', createFormdata());
+
+    expect(countReady).toBe(2);
   });
 });

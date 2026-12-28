@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, inject, Input, OnDestroy, OnInit, Output} from '@angular/core';
 import {MatCard} from '@angular/material/card';
 import {MatProgressBar} from '@angular/material/progress-bar';
 import {MatIconButton} from '@angular/material/button';
@@ -22,6 +22,7 @@ import {MatIcon} from '@angular/material/icon';
 import {BehaviorSubject, Observable, ReplaySubject, Subscription} from 'rxjs';
 import {IUploadEvent, IUploadProgress} from '../ngface-file-upload.type';
 import {BytesPipe} from '../../../directives/bytes.pipe';
+import {NGFACE_TEXTS} from '../../../ngface-texts';
 import { AsyncPipe } from '@angular/common';
 import {HttpClient, HttpEventType} from '@angular/common/http';
 
@@ -40,6 +41,7 @@ import {HttpClient, HttpEventType} from '@angular/common/http';
 })
 export class UploadItemComponent implements OnInit, OnDestroy
 {
+  protected readonly texts = inject(NGFACE_TEXTS);
 
   // tslint:disable-next-line:variable-name
   private _file!: File;
@@ -107,7 +109,7 @@ export class UploadItemComponent implements OnInit, OnDestroy
 
   public upload(): void
   {
-    if (this.completed)
+    if (this.completed || this.uploadInProgressSubject.value)
     {
       return;
     }

@@ -16,7 +16,7 @@
 
 import {HttpClient, HttpErrorResponse, HttpHeaders} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {BehaviorSubject, firstValueFrom, mergeMap, Observable, of, Subject, throwError, timer} from 'rxjs';
+import {BehaviorSubject, defer, firstValueFrom, mergeMap, Observable, of, Subject, throwError, timer} from 'rxjs';
 import {catchError, finalize, first, map, switchMap, tap} from 'rxjs/operators';
 import {ConfigurableService} from './configurable.service';
 import {SpvitaminSecurity} from './spvitamin-security-models';
@@ -177,6 +177,13 @@ export class AuthService extends ConfigurableService<AuthConfig> implements Abst
 
   refreshToken(): Observable<void>
   {
+    // Deferred, so that an observable nobody subscribes to cannot leave the refreshing flag set
+    return defer(() => this.refreshTokenOnce());
+  }
+
+
+  private refreshTokenOnce(): Observable<void>
+  {
     const token = this.token$.value;
     if (!token)
     {
@@ -188,6 +195,7 @@ export class AuthService extends ConfigurableService<AuthConfig> implements Abst
       return this.refreshQueue$.pipe(first(), map(() => void 0));
     }
 
+    this.refreshing = true;
     const headers = new HttpHeaders().append('Authorization', 'Bearer ' + token.jwt);
     return this.httpClient.get<SpvitaminSecurity.AuthorizationToken>(
       `${this.config.baseUrl}/api/spvitamin/authenticate`,

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+@use '../../styles/scrollbar';
+
+
 .mat-icon {
   height: 50px;
   width: 50px;
@@ -43,16 +46,13 @@
 }
 
 .error-dialog-details-scrollbar {
-  flex-grow: 1;
+  @include scrollbar.thin-scrollbar;
+  // Fills the remaining space, long details must be scrolled here and not in the dialog
+  flex: 1 1 0;
+  min-height: 0;
   margin: 0;
   border: rgba(0, 0, 0, .12) solid 1px;
   border-radius: 5px;
-  overflow: auto;
-  --scrollbar-size: 10px;
-  --scrollbar-thumb-color: rgba(0, 0, 0, 0.07);
-  --scrollbar-hover-size: 12px;
-  --scrollbar-track-color: rgba(0, 0, 0, 0.05);
-  --scrollbar-border-radius: 10px;
 }
 .error-dialog-details-scrollbar.desktop {
   min-height: 250px;

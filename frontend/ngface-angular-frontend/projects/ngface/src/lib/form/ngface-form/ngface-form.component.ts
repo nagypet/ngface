@@ -34,6 +34,7 @@ import {NgfaceSelectComponent} from '../../widgets/ngface-select/ngface-select.c
 import {FormGroup} from '@angular/forms';
 import {Ngface} from '../../ngface-models';
 import {NgfaceAutocompleteComponent} from '../../widgets/ngface-autocomplete/ngface-autocomplete.component';
+import {NgfaceGenericAutocompleteComponent} from '../../widgets/ngface-generic-autocomplete/ngface-generic-autocomplete.component';
 import {NgfaceDateTimeInputComponent} from '../../widgets/ngface-date-time-input/ngface-date-time-input.component';
 import {Subscription} from 'rxjs';
 
@@ -81,11 +82,12 @@ export class NgfaceFormComponent implements OnInit, OnChanges, OnDestroy, AfterV
   @ContentChildren(NgfaceDateRangeInputComponent, {descendants: true}) dateRangeInputComponents?: QueryList<NgfaceDateRangeInputComponent>;
   @ContentChildren(NgfaceSelectComponent, {descendants: true}) selectInputComponents?: QueryList<NgfaceSelectComponent>;
   @ContentChildren(NgfaceAutocompleteComponent, {descendants: true}) autocompleteInputComponents?: QueryList<NgfaceAutocompleteComponent>;
+  @ContentChildren(NgfaceGenericAutocompleteComponent, {descendants: true}) genericAutocompleteInputComponents?: QueryList<NgfaceGenericAutocompleteComponent>;
 
   private subscriptions = new Array<Subscription | undefined>();
 
 
-  private static getLocalDateTime(date: Date): string | null
+  private static getLocalDateTime(date: Date | string): string | null
   {
     if (!date)
     {
@@ -94,16 +96,18 @@ export class NgfaceFormComponent implements OnInit, OnChanges, OnDestroy, AfterV
 
     if (date instanceof Date)
     {
-      const offset = date.getTimezoneOffset();
-      const convertedDate = new Date();
-      convertedDate.setTime(date.getTime() - (offset * 60 * 1000));
-
-      const year = convertedDate.getFullYear();
+      const year = date.getFullYear();
       // getMonth() 0-tól indexel, ezért +1
-      const month = (convertedDate.getMonth() + 1).toString().padStart(2, '0');
-      const day = convertedDate.getDate().toString().padStart(2, '0');
+      const month = (date.getMonth() + 1).toString().padStart(2, '0');
+      const day = date.getDate().toString().padStart(2, '0');
 
       return `${year}-${month}-${day}`;
+    }
+
+    // A date without time sent by the backend. As a Date it would be midnight in UTC, which is the previous day west of Greenwich.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date))
+    {
+      return date;
     }
 
     const newDate = new Date(date);
@@ -146,6 +150,7 @@ export class NgfaceFormComponent implements OnInit, OnChanges, OnDestroy, AfterV
     this.updateControlsInFormGroup(this.dateRangeInputComponents);
     this.updateControlsInFormGroup(this.selectInputComponents);
     this.updateControlsInFormGroup(this.autocompleteInputComponents);
+    this.updateControlsInFormGroup(this.genericAutocompleteInputComponents);
 
     // Listening changes in ContentChildren elements
     this.subscriptions.push(this.textInputComponents?.changes.subscribe(() => this.updateControlsInFormGroup(this.textInputComponents)));
@@ -155,6 +160,7 @@ export class NgfaceFormComponent implements OnInit, OnChanges, OnDestroy, AfterV
     this.subscriptions.push(this.dateRangeInputComponents?.changes.subscribe(() => this.updateControlsInFormGroup(this.dateRangeInputComponents)));
     this.subscriptions.push(this.selectInputComponents?.changes.subscribe(() => this.updateControlsInFormGroup(this.selectInputComponents)));
     this.subscriptions.push(this.autocompleteInputComponents?.changes.subscribe(() => this.updateControlsInFormGroup(this.autocompleteInputComponents)));
+    this.subscriptions.push(this.genericAutocompleteInputComponents?.changes.subscribe(() => this.updateControlsInFormGroup(this.genericAutocompleteInputComponents)));
 
     // This solution is for the web-component solution
     const allControls = this.getAllNgfaceControls(this.el.nativeElement);
@@ -233,6 +239,15 @@ export class NgfaceFormComponent implements OnInit, OnChanges, OnDestroy, AfterV
             type: widgetType + '.Data',
             value: this.formGroup.controls[controlName]?.value
           } as Ngface.Value<string>;
+          break;
+
+        case 'GenericAutocomplete':
+          const option = this.formGroup.controls[controlName]?.value;
+          submitData[controlName] = {
+            type: widgetType + '.Data',
+            // It is a string while the user is typing, and no option is selected yet
+            value: typeof option === 'string' ? null : option
+          } as Ngface.Value<Ngface.AbstractOption>;
           break;
 
         case 'DateInput':

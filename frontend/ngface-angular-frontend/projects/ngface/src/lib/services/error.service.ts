@@ -41,11 +41,24 @@ export class ErrorService
         this.currentError.next(error);
         if (!this.dialogRef)
         {
-            this.dialogRef = this.dialog.open(NgfaceErrorDialogComponent, {
+            const dialogRef = this.dialog.open(NgfaceErrorDialogComponent, {
                 minWidth: this.getErrorDialogWidth(),
                 data: this.currentError,
                 backdropClass: 'ngface-modal-dialog-backdrop'
             });
+            this.dialogRef = dialogRef;
+            // The dialog can be closed from outside as well, e.g. by a browser navigation
+            dialogRef.beforeClosed().subscribe(() => this.onDialogClosed(dialogRef));
+        }
+    }
+
+
+    private onDialogClosed(closedDialogRef: MatDialogRef<any>): void
+    {
+        // A new dialog may have been opened in the meantime
+        if (this.dialogRef === closedDialogRef)
+        {
+            this.dialogRef = undefined;
         }
     }
 
