@@ -25,6 +25,8 @@ export class SseChannel
   private lastEventId: string | undefined;
   private onMessage: (event: MessageEvent) => any;
   private onError?: (event: MessageEvent) => any;
+  private onReconnect?: () => any;
+  private reconnecting: boolean = false;
   private debugLogEnabled: boolean;
   private zone: NgZone;
 
@@ -34,6 +36,8 @@ export class SseChannel
     zone: NgZone,
     debugLogEnabled: boolean = false,
     onError?: (event: MessageEvent) => any,
+    /** The events fired while the channel was closed may be lost, this is the time to refresh everything */
+    onReconnect?: () => any,
   )
   {
     this.url = url;
@@ -41,6 +45,7 @@ export class SseChannel
     this.zone = zone;
     this.debugLogEnabled = debugLogEnabled;
     this.onError = onError;
+    this.onReconnect = onReconnect;
   }
 
 
@@ -52,6 +57,8 @@ export class SseChannel
 
   public close(onError: boolean = false)
   {
+    clearTimeout(this.reconnectTimeout);
+    this.reconnecting = onError;
     if (this.eventSource)
     {
       this.eventSource.close();
@@ -127,6 +134,11 @@ export class SseChannel
         console.log('SSE channel opened!');
       }
       this.reconnectFrequencySec = 1;
+      if (this.reconnecting)
+      {
+        this.reconnecting = false;
+        this.zone.run(() => this.onReconnect?.());
+      }
     };
 
     // Process error
@@ -146,7 +158,6 @@ export class SseChannel
   private reconnectOnError(): void
   {
     this.close(true);
-    clearTimeout(this.reconnectTimeout);
     if (this.debugLogEnabled)
     {
       console.log('Reconnecting in ' + this.reconnectFrequencySec + ' sec...');
